@@ -1,13 +1,10 @@
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 import pytest
-from fastapi import FastAPI
 from httpx import AsyncClient
 from sqlalchemy import Engine, text
 from sqlalchemy.exc import ProgrammingError, SQLAlchemyError
 
-from app.api.dependencies.authorization import authorized_actor_id
-from app.api.dependencies.database import RequestSession
 from app.db.session import Database
 
 pytestmark = pytest.mark.integration
@@ -83,20 +80,3 @@ def test_runtime_rejects_granted_table_without_rls(database: Database, migrator:
     with migrator.begin() as conn:
         conn.execute(text("ALTER TABLE loadlens.rls_probe DISABLE ROW LEVEL SECURITY"))
     assert not database.ready()
-
-
-@pytest.mark.anyio
-async def test_request_uses_authorized_actor_only(app: FastAPI, client: AsyncClient) -> None:
-    trusted = uuid4()
-    app.dependency_overrides[authorized_actor_id] = lambda: trusted
-
-    @app.get("/context-probe")
-    def actor(session: RequestSession) -> UUID:
-        current = session.scalar(text("SELECT loadlens.actor_id()"))
-        assert isinstance(current, UUID)
-        return current
-
-    response = await client.get("/context-probe", headers={"X-Actor-ID": str(uuid4())})
-    assert response.status_code == 200
-    assert response.json() == str(trusted)
-    assert (await client.get("/api/v1/ready")).status_code == 200

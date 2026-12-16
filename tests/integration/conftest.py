@@ -15,7 +15,11 @@ def settings() -> Settings:
     if not url:
         pytest.skip("Set TEST_DATABASE_URL to enable PostgreSQL integration tests")
     settings = Settings(
-        _env_file=None, app_env="test", database_url=SecretStr(url), cors_origins=[]
+        _env_file=None,
+        app_env="test",
+        supabase_issuer="https://project.example/auth/v1",
+        database_url=SecretStr(url),
+        cors_origins=[],
     )
     db = settings.connection_url()
     if db.host not in LOCAL_HOSTS or not (db.database or "").endswith("_test"):
@@ -38,7 +42,10 @@ def migrator(settings: Settings) -> Iterator[Engine]:
     if not url:
         pytest.fail("TEST_MIGRATION_DATABASE_URL is required for policy tests")
     migration = MigrationSettings(
-        _env_file=None, app_env="test", migration_database_url=SecretStr(url)
+        _env_file=None,
+        app_env="test",
+        supabase_issuer="https://project.example/auth/v1",
+        migration_database_url=SecretStr(url),
     ).connection_url()
     runtime = settings.connection_url()
     if (runtime.host, runtime.port, runtime.database) != (

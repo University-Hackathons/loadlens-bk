@@ -4,8 +4,7 @@ from sqlalchemy import create_engine, pool, text
 
 from app.core.config import MigrationSettings
 from app.db.base import SCHEMA, Base
-
-# Import module models here as they are added so autogenerate sees their metadata.
+from app.modules.accounts import models  # noqa: F401
 
 
 def include_name(name: str | None, type_: str, parent_names: NameFilterParentNames) -> bool:
@@ -35,6 +34,9 @@ def run_migrations() -> None:
         context.configure(
             connection=connection,
             target_metadata=Base.metadata,
+            include_object=lambda obj, name, kind, reflected, compare: (
+                not (kind == "table" and getattr(obj, "schema", None) == "auth")
+            ),
             include_schemas=True,
             include_name=include_name,
             version_table_schema=SCHEMA,

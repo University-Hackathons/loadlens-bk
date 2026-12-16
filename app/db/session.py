@@ -24,6 +24,9 @@ _RUNTIME_CHECK = text("""
                AND has_table_privilege(c.oid, 'SELECT,INSERT,UPDATE,DELETE')
            ))
        )
+       AND to_regclass('loadlens.profiles') IS NOT NULL
+       AND to_regclass('loadlens.consents') IS NOT NULL
+       AND to_regprocedure('loadlens.live_session(uuid)') IS NOT NULL
        AND loadlens.actor_id() IS NULL
     FROM pg_catalog.pg_roles AS r WHERE rolname = current_user
 """)

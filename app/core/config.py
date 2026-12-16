@@ -37,6 +37,18 @@ class Environment(BaseSettings):
 
 
 class Settings(Environment):
+    supabase_issuer: str | None = None
+    supabase_audience: str = "authenticated"
+
+    @field_validator("supabase_issuer")
+    @classmethod
+    def issuer(cls, value: str | None) -> str | None:
+        if value is not None:
+            url = urlsplit(value)
+            if not url.hostname or url.username or value != f"https://{url.netloc}/auth/v1":
+                raise ValueError("Expected HTTPS Supabase Auth issuer")
+        return value
+
     database_url: SecretStr
     cors_origins: list[str] = []
 
@@ -60,6 +72,10 @@ class Settings(Environment):
     @model_validator(mode="after")
     def validate_runtime(self) -> "Settings":
         self.connection_url()
+        if not self.supabase_audience or (
+            self.app_env == "production" and not self.supabase_issuer
+        ):
+            raise ValueError("Configure Supabase issuer and audience")
         if self.app_env == "production" and any(
             not origin.startswith("https://") for origin in self.cors_origins
         ):

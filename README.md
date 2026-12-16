@@ -1,6 +1,6 @@
 # LoadLens backend
 
-A Python 3.12 modular monolith with FastAPI, Pydantic v2, SQLAlchemy 2, psycopg 3 and PostgreSQL. The API currently exposes two public operational probes. Authentication, business endpoints and business tables are intentionally absent.
+A Python 3.12 modular monolith with FastAPI, Pydantic v2, SQLAlchemy 2, psycopg 3 and PostgreSQL. Two public probes and four protected account operations are available. See the [Supabase and frontend contract](AUTH.md) for setup, onboarding, approval and deletion.
 
 ## Start locally without Docker
 
@@ -38,7 +38,9 @@ Process variables override the local `.env`. Never put secrets in Git, frontend 
 | `APP_ENV` | `development` by default, `test`, or `production`. Explicitly use `production` in deployments. |
 | `DATABASE_URL` | Required by the API. Must use the `loadlens_runtime` login. |
 | `MIGRATION_DATABASE_URL` | Required by online Alembic commands. Supply the `loadlens_migrator` login only to the migration job in deployments. |
-| `CORS_ORIGINS` | JSON array of exact frontend origins, e.g. `["https://app.example.org"]`. Defaults to `[]`. Production requires HTTPS. Paths, wildcards and trailing slashes are rejected. Browser GET requests only, without cookie credentials. |
+| `CORS_ORIGINS` | JSON array of exact frontend origins, e.g. `["https://app.example.org"]`. Defaults to `[]`. Production requires HTTPS. Paths, wildcards and trailing slashes are rejected. GET, POST, PATCH and DELETE without cookie credentials. |
+| `SUPABASE_ISSUER`, `SUPABASE_AUDIENCE` | Project Auth URL and audience (default `authenticated`). Required for protected calls. |
+| `SUPABASE_DELETION_SECRET` | Offline deletion process only. Never inject into the API or frontend. |
 | `TEST_DATABASE_URL`, `TEST_MIGRATION_DATABASE_URL` | Process-only URLs for disposable local PostgreSQL integration tests. |
 
 Both URL settings accept `postgresql://` and `postgresql+psycopg://`. Percent-encode credentials. Remote connections and all production connections require `sslmode=verify-full` and `sslrootcert`.
@@ -47,16 +49,16 @@ Both URL settings accept `postgresql://` and `postgresql+psycopg://`. Percent-en
 
 ### Local development
 
-Use a fresh local PostgreSQL cluster (tested on 16) with `createdb` and `psql`. The following commands assume a local administrator named `postgres`. Adjust the connection parameters to match the cluster.
+For an isolated developer database without Supabase, use a fresh local PostgreSQL cluster (tested on 16) with `createdb` and `psql`. The following commands assume a local administrator named `postgres`. Adjust the connection parameters to match the cluster.
 
 ```sh
 createdb -h 127.0.0.1 -U postgres loadlens
-psql -h 127.0.0.1 -U postgres -d loadlens -v ON_ERROR_STOP=1 -f scripts/bootstrap.sql
+psql -h 127.0.0.1 -U postgres -d loadlens -v ON_ERROR_STOP=1 -f scripts/bootstrap.sql -f tests/auth_schema.sql -f scripts/auth_grants.sql
 psql -h 127.0.0.1 -U postgres -d loadlens -c '\password loadlens_runtime'
 psql -h 127.0.0.1 -U postgres -d loadlens -c '\password loadlens_migrator'
 ```
 
-Choose distinct passwords at the prompts and update both local URLs in `.env`. The one-time administrator script creates cluster-wide logins and a private `loadlens` schema. If the roles already exist, review the existing grants and provision only the schema in the additional database. Never rerun role creation blindly.
+This local setup uses a provider fixture for migration testing. Never run tests/auth_schema.sql in Supabase. For real authentication use a dedicated Supabase project. Choose distinct passwords at the prompts and update both local URLs in `.env`. The one-time administrator script creates cluster-wide logins and a private `loadlens` schema. If the roles already exist, review the existing grants and provision only the schema in the additional database. Never rerun role creation blindly.
 
 ### Supabase
 
@@ -68,6 +70,7 @@ Choose distinct passwords at the prompts and update both local URLs in `.env`. T
 export PGHOST=db.PROJECT_REF.supabase.co PGPORT=5432 PGDATABASE=postgres
 export PGSSLMODE=verify-full PGSSLROOTCERT=/absolute/path/supabase-ca.crt
 psql -U postgres -W -v ON_ERROR_STOP=1 -f scripts/bootstrap.sql
+psql -U postgres -W -v ON_ERROR_STOP=1 -f scripts/auth_grants.sql
 psql -U postgres -W -c '\password loadlens_runtime'
 psql -U postgres -W -c '\password loadlens_migrator'
 unset PGHOST PGPORT PGDATABASE PGSSLMODE PGSSLROOTCERT
@@ -90,14 +93,14 @@ uv run --locked alembic current
 uv run --locked alembic check
 ```
 
-Alembic uses a separate, unpooled engine. The first revision installs `loadlens.actor_id()` and restricts its execution. Alembic tracks revisions in `loadlens.alembic_version`. Startup never applies DDL. For future changes, import models into `migrations/env.py` and run `uv run --locked alembic revision --autogenerate -m "describe change"`. Review generated SQL and explicitly add grants and policies. Autogeneration is limited to `loadlens` and does not verify policy correctness.
+Alembic uses a separate, unpooled engine. For existing installations run [scripts/auth_grants.sql](scripts/auth_grants.sql) once as the project administrator before applying `0002_accounts`. This revision adds profiles, consents, ownership policies and a live session check. The first revision installs `loadlens.actor_id()` and restricts its execution. Alembic tracks revisions in `loadlens.alembic_version`. Startup never applies DDL. For future changes, import models into `migrations/env.py` and run `uv run --locked alembic revision --autogenerate -m "describe change"`. Review generated SQL and explicitly add grants and policies. Autogeneration is limited to `loadlens` and does not verify policy correctness.
 
 ## Authorization and row security
 
 - The migrator owns schema objects. The runtime login starts with schema usage and access to the actor helper. Never grant it membership in other roles, ownership, DDL, `TRUNCATE`, or blanket table access. Review existing `PUBLIC` grants and privileged views or functions separately. [PostgreSQL row security](https://www.postgresql.org/docs/current/ddl-rowsecurity.html) cannot constrain superusers or `BYPASSRLS` roles. Owners ordinarily bypass policies and can change them even with forced RLS.
 - Each runtime transaction checks the actual login and effective role, dangerous role flags, memberships, schema creation rights, owned relations, RLS flags on tables with runtime DML grants and residual actor context. This guard cannot prove that a policy enforces the correct permissions. Review and test each policy using the restricted login.
-- Protected handlers will use `RequestSession`. The authentication and authorization dependencies currently deny access. Before enabling them, verify identity server-side, validate issuer, audience, signature and expiration for tokens, and enforce action, role, organization membership, ownership and consent for the requested resource. Never trust IDs or roles in client headers or payloads.
-- After authorization, the session binds the verified UUID with parameterized [transaction-local set_config](https://www.postgresql.org/docs/current/functions-admin.html). Missing context gives SQL NULL. The dependency commits or rolls back before responding. Services must not manually commit or change the actor. A database login can set custom settings itself. Treat RLS as defense in depth, protect the runtime secret, parameterize SQL and enforce authorization in the API too.
+- Protected handlers use `RequestSession` for active, consented profiles. Apply `require_roles` and `require_owner` to restricted operations. See [AUTH.md](AUTH.md).
+- After JWT verification, the session binds the verified UUID with parameterized [transaction-local set_config](https://www.postgresql.org/docs/current/functions-admin.html). Missing context gives SQL NULL. The dependency commits or rolls back before responding. Services must not manually commit or change the actor. A database login can set custom settings itself. Treat RLS as defense in depth, protect the runtime secret, parameterize SQL and enforce authorization in the API too.
 - In the same migration as each protected table, enable and force RLS, scope grants to necessary operations and add restrictive predicates for reads and writes. Test absent identity, cross-user access, writes and connection reuse. The following example assumes an owner-only table and is illustrative. No such table is deployed.
 
 ```sql
@@ -124,7 +127,7 @@ For the full suite use a **disposable, separate PostgreSQL cluster**. Tests temp
 ```sh
 createdb -h 127.0.0.1 -p 55432 -U postgres loadlens_test
 psql -h 127.0.0.1 -p 55432 -U postgres -d loadlens_test -v ON_ERROR_STOP=1 \
-  -f scripts/bootstrap.sql \
+  -f scripts/bootstrap.sql -f tests/auth_schema.sql -f scripts/auth_grants.sql \
   -c "ALTER ROLE loadlens_runtime PASSWORD 'ci-runtime'" \
   -c "ALTER ROLE loadlens_migrator PASSWORD 'ci-migrate'"
 export TEST_DATABASE_URL=postgresql+psycopg://loadlens_runtime:ci-runtime@127.0.0.1:55432/loadlens_test
@@ -144,11 +147,11 @@ uv sync --locked --no-dev
 uv run --locked --no-dev uvicorn app.main:create_app --factory --host 0.0.0.0 --port 8000 --no-access-log
 ```
 
-The optional image runs as UID 10001. Pass only runtime variables to the service. These commands assume exported `DATABASE_URL` and `CORS_ORIGINS`, and an absolute host path in `CA_FILE` readable by that UID.
+The optional image runs as UID 10001. Pass only runtime variables to the service. These commands assume exported `DATABASE_URL`, `SUPABASE_ISSUER` and `CORS_ORIGINS`, and an absolute host path in `CA_FILE` readable by that UID.
 
 ```sh
 docker build -t loadlens-backend .
-docker run --rm -p 127.0.0.1:8000:8000 -e APP_ENV=production -e DATABASE_URL -e CORS_ORIGINS \
+docker run --rm -p 127.0.0.1:8000:8000 -e APP_ENV=production -e DATABASE_URL -e SUPABASE_ISSUER -e CORS_ORIGINS \
   --mount "type=bind,src=$CA_FILE,dst=/run/secrets/supabase-ca.crt,readonly" loadlens-backend
 ```
 
