@@ -1,0 +1,69 @@
+from collections.abc import Iterator
+from contextlib import contextmanager
+from uuid import UUID
+
+from sqlalchemy import Connection, create_engine, event, text
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session, sessionmaker
+
+from app.core.config import Settings
+
+# Check the server's effective identity, even when using a pooler. Reject pre-existing
+# request context and roles that could switch to a more privileged identity.
+_RUNTIME_CHECK = text("""
+    SELECT current_user = 'loadlens_runtime' AND session_user = current_user
+       AND NOT (rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolreplication)
+       AND NOT EXISTS (SELECT FROM pg_catalog.pg_auth_members WHERE member = r.oid)
+       AND NOT has_schema_privilege('loadlens', 'CREATE')
+       AND NOT EXISTS (
+           SELECT FROM pg_catalog.pg_class AS c
+           WHERE relnamespace = 'loadlens'::regnamespace
+           AND (relowner = r.oid OR (
+               relkind IN ('r', 'p')
+               AND NOT (relrowsecurity AND relforcerowsecurity)
+               AND has_table_privilege(c.oid, 'SELECT,INSERT,UPDATE,DELETE')
+           ))
+       )
+       AND loadlens.actor_id() IS NULL
+    FROM pg_catalog.pg_roles AS r WHERE rolname = current_user
+""")
+
+
+def _check_runtime(connection: Connection) -> None:
+    if connection.scalar(_RUNTIME_CHECK) is not True:
+        raise SQLAlchemyError("Database runtime security check failed")
+
+
+class Database:
+    def __init__(self, settings: Settings) -> None:
+        self.engine = create_engine(
+            settings.connection_url(),
+            pool_pre_ping=True,
+            pool_size=5,
+            max_overflow=0,
+            pool_timeout=3,
+            connect_args={
+                "connect_timeout": 3,
+                "options": "-c statement_timeout=5000 -c timezone=UTC",
+            },
+            hide_parameters=True,
+        )
+        event.listen(self.engine, "begin", _check_runtime)
+        self._sessions = sessionmaker(self.engine, expire_on_commit=False, autobegin=False)
+
+    def ready(self) -> bool:
+        try:
+            # The begin hook already executes a live query with the runtime role.
+            with self.engine.begin():
+                return True
+        except SQLAlchemyError:
+            return False
+
+    @contextmanager
+    def session(self, verified_actor_id: UUID) -> Iterator[Session]:
+        with self._sessions.begin() as session:
+            session.execute(
+                text("SELECT set_config('loadlens.actor_id', :actor_id, true)"),
+                {"actor_id": str(verified_actor_id)},
+            )
+            yield session

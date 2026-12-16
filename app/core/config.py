@@ -1,0 +1,83 @@
+from typing import Literal
+from urllib.parse import urlsplit
+
+from pydantic import SecretStr, field_validator, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy.engine import URL, make_url
+from sqlalchemy.exc import ArgumentError
+
+LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
+
+
+def postgres_url(secret: SecretStr, role: str, *, production: bool) -> URL:
+    try:
+        url = make_url(secret.get_secret_value())
+    except (ArgumentError, ValueError):
+        raise ValueError("Invalid PostgreSQL URL") from None
+
+    if url.drivername not in {"postgresql", "postgresql+psycopg"} or not (
+        url.host and url.database and url.password and url.username
+    ):
+        raise ValueError("Provide a PostgreSQL URL with role, password, host and database")
+    if url.username.split(".", 1)[0] != role:
+        raise ValueError(f"Expected database role {role}")
+    if set(url.query) - {"sslmode", "sslrootcert"}:
+        raise ValueError("Only sslmode and sslrootcert are supported in database URLs")
+    if (production or url.host not in LOCAL_HOSTS) and (
+        url.query.get("sslmode") != "verify-full" or not url.query.get("sslrootcert")
+    ):
+        raise ValueError("Remote and production connections require verify-full and sslrootcert")
+    return url.set(drivername="postgresql+psycopg")
+
+
+class Environment(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
+
+    app_env: Literal["development", "test", "production"] = "development"
+
+
+class Settings(Environment):
+    database_url: SecretStr
+    cors_origins: list[str] = []
+
+    @field_validator("cors_origins")
+    @classmethod
+    def validate_origins(cls, origins: list[str]) -> list[str]:
+        for origin in origins:
+            parsed = urlsplit(origin)
+            if (
+                parsed.scheme not in {"http", "https"}
+                or not parsed.hostname
+                or parsed.username is not None
+                or origin != f"{parsed.scheme}://{parsed.netloc}"
+                or "*" in origin
+                or any(c.isspace() for c in origin)
+                or parsed.port == 0
+            ):
+                raise ValueError("Use explicit HTTP(S) origins without paths or credentials")
+        return origins
+
+    @model_validator(mode="after")
+    def validate_runtime(self) -> "Settings":
+        self.connection_url()
+        if self.app_env == "production" and any(
+            not origin.startswith("https://") for origin in self.cors_origins
+        ):
+            raise ValueError("Production frontend origins must use HTTPS")
+        return self
+
+    def connection_url(self) -> URL:
+        return postgres_url(
+            self.database_url, "loadlens_runtime", production=self.app_env == "production"
+        )
+
+
+class MigrationSettings(Environment):
+    migration_database_url: SecretStr
+
+    def connection_url(self) -> URL:
+        return postgres_url(
+            self.migration_database_url,
+            "loadlens_migrator",
+            production=self.app_env == "production",
+        )

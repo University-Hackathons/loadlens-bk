@@ -1,0 +1,46 @@
+from alembic import context
+from alembic.runtime.environment import NameFilterParentNames
+from sqlalchemy import create_engine, pool, text
+
+from app.core.config import MigrationSettings
+from app.db.base import SCHEMA, Base
+
+# Import module models here as they are added so autogenerate sees their metadata.
+
+
+def include_name(name: str | None, type_: str, parent_names: NameFilterParentNames) -> bool:
+    if type_ == "schema":
+        return name == SCHEMA
+    return True
+
+
+def run_migrations() -> None:
+    if context.is_offline_mode():
+        context.configure(
+            dialect_name="postgresql", version_table_schema=SCHEMA, literal_binds=True
+        )
+        with context.begin_transaction():
+            context.run_migrations()
+        return
+
+    engine = create_engine(
+        MigrationSettings().connection_url(),
+        poolclass=pool.NullPool,
+        hide_parameters=True,
+        connect_args={"connect_timeout": 10},
+    )
+    with engine.begin() as connection:
+        if connection.scalar(text("SELECT current_user")) != "loadlens_migrator":
+            raise RuntimeError("Unexpected migration role")
+        context.configure(
+            connection=connection,
+            target_metadata=Base.metadata,
+            include_schemas=True,
+            include_name=include_name,
+            version_table_schema=SCHEMA,
+        )
+        with context.begin_transaction():
+            context.run_migrations()
+
+
+run_migrations()
