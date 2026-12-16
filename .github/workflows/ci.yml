@@ -1,0 +1,53 @@
+name: Backend checks
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: loadlens_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d loadlens_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      APP_ENV: test
+      TEST_DATABASE_URL: postgresql+psycopg://loadlens_runtime:ci-runtime@127.0.0.1:5432/loadlens_test
+      TEST_MIGRATION_DATABASE_URL: postgresql+psycopg://loadlens_migrator:ci-migrate@127.0.0.1:5432/loadlens_test
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.10.12"
+          enable-cache: true
+      - run: uv sync --locked --python 3.12
+      - run: uv run --locked ruff check .
+      - run: uv run --locked ruff format --check .
+      - run: uv run --locked mypy
+      - name: Provision disposable PostgreSQL
+        env:
+          PGPASSWORD: ci-only
+        run: |
+          psql -h 127.0.0.1 -U postgres -d loadlens_test -v ON_ERROR_STOP=1 \
+            -f scripts/bootstrap.sql \
+            -c "ALTER ROLE loadlens_migrator PASSWORD 'ci-migrate'" \
+            -c "ALTER ROLE loadlens_runtime PASSWORD 'ci-runtime'"
+      - name: Check migrations
+        run: |
+          export MIGRATION_DATABASE_URL="$TEST_MIGRATION_DATABASE_URL"
+          uv run --locked alembic upgrade head
+          uv run --locked alembic check
+      - run: uv run --locked pytest
+      - run: uv build

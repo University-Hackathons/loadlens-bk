@@ -1,0 +1,86 @@
+import json
+from uuid import uuid4
+
+import pytest
+from fastapi import FastAPI
+from httpx import AsyncClient
+
+from app.api.dependencies.authentication import verified_actor_id
+from app.api.dependencies.database import RequestSession
+from app.core.logging import JsonFormatter
+from app.db.session import Database
+
+pytestmark = pytest.mark.anyio
+
+
+async def test_health_without_database(client: AsyncClient) -> None:
+    response = await client.get("/api/v1/health")
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok"}
+    assert response.headers["X-Request-ID"]
+
+
+async def test_ready_success(client: AsyncClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(Database, "ready", lambda self: True)
+    response = await client.get("/api/v1/ready")
+    assert response.status_code == 200
+    assert response.json() == {"status": "ready"}
+
+
+async def test_unavailable_database(client: AsyncClient) -> None:
+    response = await client.get("/api/v1/ready")
+    assert response.status_code == 503
+    assert response.json() == {
+        "code": "service_unavailable",
+        "request_id": response.headers["X-Request-ID"],
+    }
+
+
+async def test_docs(client: AsyncClient) -> None:
+    assert (await client.get("/docs")).status_code == 200
+    schema = (await client.get("/openapi.json")).json()
+    assert set(schema["paths"]) == {"/api/v1/health", "/api/v1/ready"}
+    assert "503" in schema["paths"]["/api/v1/ready"]["get"]["responses"]
+
+
+async def test_cors(client: AsyncClient) -> None:
+    origin = "http://localhost:3000"
+    headers = {"Origin": origin, "Access-Control-Request-Method": "GET"}
+    allowed = await client.options("/api/v1/health", headers=headers)
+    assert allowed.headers["access-control-allow-origin"] == origin
+    headers["Origin"] = "https://example.org"
+    denied = await client.options("/api/v1/health", headers=headers)
+    assert denied.status_code == 400
+    assert "access-control-allow-origin" not in denied.headers
+
+
+async def test_errors_and_logs_exclude_private_values(
+    app: FastAPI, client: AsyncClient, caplog: pytest.LogCaptureFixture
+) -> None:
+    @app.get("/probe/{value}")
+    def probe(value: int) -> None:
+        raise RuntimeError("private-exception")
+
+    for url, status in [("/probe/1", 500), ("/probe/private-input", 422), ("/private-path", 404)]:
+        response = await client.get(
+            url + "?key=private-query", headers={"Authorization": "Bearer private-token"}
+        )
+        assert response.status_code == status
+        assert response.json()["request_id"] == response.headers["X-Request-ID"]
+        assert "private-" not in response.text
+
+    logs = "\n".join(JsonFormatter().format(record) for record in caplog.records)
+    assert "private-" not in logs
+    assert "test-only" not in logs
+    assert any(json.loads(line).get("status") == 500 for line in logs.splitlines())
+
+
+async def test_protected_dependencies_fail_closed(app: FastAPI, client: AsyncClient) -> None:
+    @app.get("/protected")
+    def protected(session: RequestSession) -> None:
+        pytest.fail("Unverified request reached a protected handler")
+
+    response = await client.get("/protected", headers={"X-Actor-ID": str(uuid4())})
+    assert response.status_code == 401
+    app.dependency_overrides[verified_actor_id] = uuid4
+    assert (await client.get("/protected")).status_code == 403
