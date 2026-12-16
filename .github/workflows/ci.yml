@@ -41,7 +41,7 @@ jobs:
           PGPASSWORD: ci-only
         run: |
           psql -h 127.0.0.1 -U postgres -d loadlens_test -v ON_ERROR_STOP=1 \
-            -f scripts/bootstrap.sql \
+            -f scripts/bootstrap.sql -f tests/auth_schema.sql -f scripts/auth_grants.sql \
             -c "ALTER ROLE loadlens_migrator PASSWORD 'ci-migrate'" \
             -c "ALTER ROLE loadlens_runtime PASSWORD 'ci-runtime'"
       - name: Check migrations

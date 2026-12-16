@@ -9,6 +9,7 @@ from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.base import RequestResponseEndpoint
 
+from app.api.dependencies.authentication import SupabaseVerifier
 from app.api.v1.router import router
 from app.core.config import Settings
 from app.core.errors import ErrorResponse, error_response, install_handlers
@@ -29,6 +30,7 @@ async def log_request(request: Request, call_next: RequestResponseEndpoint) -> R
         response = error_response(request, 500)
 
     response.headers["X-Request-ID"] = request.state.request_id
+    response.headers["Cache-Control"] = "no-store"
     logger.log(
         logging.ERROR if response.status_code >= 500 else logging.INFO,
         "request_completed",
@@ -52,6 +54,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         database = Database(settings)
         app.state.database = database
+        app.state.verifier = SupabaseVerifier(settings)
         logger.info("application_started")
         try:
             yield
@@ -73,8 +76,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
-        allow_methods=["GET"],
-        allow_headers=["Authorization", "Content-Type"],
+        allow_methods=["GET", "POST", "PATCH", "DELETE"],
+        allow_headers=["Authorization", "Content-Type", "X-Confirm-Deletion"],
         expose_headers=["X-Request-ID"],
     )
     app.include_router(router)

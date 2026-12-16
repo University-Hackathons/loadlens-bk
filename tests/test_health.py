@@ -5,8 +5,7 @@ import pytest
 from fastapi import FastAPI
 from httpx import AsyncClient
 
-from app.api.dependencies.authentication import verified_actor_id
-from app.api.dependencies.database import RequestSession
+from app.api.dependencies.authorization import RequestSession
 from app.core.logging import JsonFormatter
 from app.db.session import Database
 
@@ -39,7 +38,18 @@ async def test_unavailable_database(client: AsyncClient) -> None:
 async def test_docs(client: AsyncClient) -> None:
     assert (await client.get("/docs")).status_code == 200
     schema = (await client.get("/openapi.json")).json()
-    assert set(schema["paths"]) == {"/api/v1/health", "/api/v1/ready"}
+    assert set(schema["paths"]) == {
+        "/api/v1/health",
+        "/api/v1/ready",
+        "/api/v1/auth/bootstrap",
+        "/api/v1/auth/me",
+        "/api/v1/users/me",
+    }
+    for path in ("auth/bootstrap", "auth/me", "users/me"):
+        for operation in schema["paths"][f"/api/v1/{path}"].values():
+            assert operation["security"] == [{"HTTPBearer": []}]
+            assert "401" in operation["responses"]
+    assert "content" not in schema["paths"]["/api/v1/users/me"]["delete"]["responses"]["202"]
     assert "503" in schema["paths"]["/api/v1/ready"]["get"]["responses"]
 
 
@@ -82,5 +92,3 @@ async def test_protected_dependencies_fail_closed(app: FastAPI, client: AsyncCli
 
     response = await client.get("/protected", headers={"X-Actor-ID": str(uuid4())})
     assert response.status_code == 401
-    app.dependency_overrides[verified_actor_id] = uuid4
-    assert (await client.get("/protected")).status_code == 403

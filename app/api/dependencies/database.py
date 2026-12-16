@@ -1,11 +1,11 @@
 from collections.abc import Iterator
 from typing import Annotated
-from uuid import UUID
 
-from fastapi import Depends, Request
+from fastapi import Depends, HTTPException, Request
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.api.dependencies.authorization import authorized_actor_id
+from app.api.dependencies.authentication import Actor
 from app.db.session import Database
 
 
@@ -15,12 +15,18 @@ def get_database(request: Request) -> Database:
 
 
 def get_session(
-    database: Annotated[Database, Depends(get_database)],
-    actor_id: Annotated[UUID, Depends(authorized_actor_id)],
+    database: Annotated[Database, Depends(get_database)], actor: Actor
 ) -> Iterator[Session]:
-    with database.session(actor_id) as session:
+    with database.session(actor.subject) as session:
+        live = session.execute(
+            text("SELECT * FROM loadlens.live_session(:sid)"), {"sid": actor.session_id}
+        ).one_or_none()
+        if live is None:
+            raise HTTPException(401, headers={"WWW-Authenticate": "Bearer"})
+        if not live.verified:
+            raise HTTPException(403)
+        session.info["fresh"] = live.fresh
         yield session
 
 
-# Commit or roll back before the response is sent.
-RequestSession = Annotated[Session, Depends(get_session, scope="function")]
+IdentitySession = Annotated[Session, Depends(get_session, scope="function")]
