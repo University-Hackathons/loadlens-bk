@@ -6,6 +6,7 @@ from app.core.config import MigrationSettings
 from app.db.base import SCHEMA, Base
 from app.modules.accounts import models  # noqa: F401
 from app.modules.teams import models as team_models  # noqa: F401
+from app.modules.training_logs import models as training_models  # noqa: F401
 
 
 def include_name(name: str | None, type_: str, parent_names: NameFilterParentNames) -> bool:
