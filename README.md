@@ -172,7 +172,7 @@ docker run --rm -p 127.0.0.1:8000:8000 -e APP_ENV=production -e DATABASE_URL -e 
 
 ## Athlete dashboard
 
-GET `/api/v1/dashboard/athlete` uses the signed-in athlete's verified identity, active profile and current consent. No athlete or team parameter is needed. The response uses `Cache-Control: no-store`. The existing schema through migration 0009 and existing environment variables are sufficient.
+GET `/api/v1/dashboard/athlete` uses the signed-in athlete's verified identity, active profile and current consent. No athlete or team parameter is needed. The response uses `Cache-Control: no-store`. Use the current migration head and existing environment variables.
 
 | Field | Meaning |
 | --- | --- |
@@ -189,3 +189,37 @@ GET `/api/v1/dashboard/athlete` uses the signed-in athlete's verified identity, 
 The dashboard shares the readiness evidence window with analytics, trends and wellness completion. Readiness uses completed training days through yesterday. Today's dashboard metrics are provisional. Memberships, recent logs and upcoming sessions each use one projected query. No team roster, session notes or wellness notes are loaded for previews.
 
 To verify locally, authorize an athlete in [Swagger UI](http://127.0.0.1:8000/docs), read the dashboard, submit today's wellness check and read again. Confirm that wellness_today.completed changes and readiness matches GET /api/v1/readiness/me. An anonymous request returns 401 and a coach request returns 403.
+
+## Coach squad dashboard
+
+Apply migration `0010_coach_risk` with the existing migration credentials before starting the updated runtime. No new settings are required.
+
+```sh
+uv run --locked alembic upgrade head
+uv run --locked uvicorn app.main:create_app --factory --reload --no-access-log
+```
+
+Use a verified coach bearer token. All paths below are relative to
+`/api/v1/teams/{team_id}/dashboard`. Each request checks the active team's owner.
+Only active athletes with current consent appear, including in historical queries.
+
+| Method | Path | Result |
+| --- | --- | --- |
+| GET | base or `/counts` | Counts for all four statuses, pending flags, gaps, average coverage |
+| GET | `/athletes` | Summary and priority-ordered readiness page |
+| GET | `/compliance` | Check-in and training coverage page without individual scores |
+| GET | `/athletes/{athlete_id}` | Readiness, daily analytics, permitted wellness scores or null, 14-day trends and latest 25 coaching events |
+| GET | `/athletes/{athlete_id}/history` | Reconstructed readiness for local dates `[start, until)`, default 28 days, maximum 90 |
+| POST | `/athletes/{athlete_id}/review` | Mark an AMBER or RED flag reviewed and leave it pending |
+| POST | `/athletes/{athlete_id}/acknowledge` | Mark a flag reviewed and acknowledged without changing readiness |
+| GET, POST | `/athletes/{athlete_id}/actions` | Page through events newest first or append a training adjustment or follow-up |
+
+The overview, counts, athlete list and compliance accept `status`, case-insensitive literal `name`, `date=YYYY-MM-DD`, `missing_check_in` and `missing_training`. The individual detail also accepts `date`. Omit the date to use each athlete's local today. An explicit date must have begun for all athletes in scope. Pages accept `limit` (1–100, default 25) and `offset` (0–100000). `squad_size` covers the eligible squad. `total` and aggregate fields reflect filters before pagination. Priority is RED, AMBER, INSUFFICIENT_DATA, GREEN, then pending first within each status, name and UUID.
+
+Coverage uses the readiness engine's previous 28 completed local training days and previous seven wellness days. Shared rest counts as logged. Daily gaps use the selected date, which may still be in progress. An absent or unshared check-in is always `missing_or_private`. Only team-visible training, shared rest and explicitly shared wellness scores enter these calculations. Personal snapshots and athlete notes stay private. An empty squad returns zero counts and null coverage. Demonstration rules remain unvalidated. Production returns insufficient data until reviewed rules are available. GREEN never establishes medical clearance.
+
+For review and acknowledgement send `{"day":"2026-04-03","flag_id":"<flag_id from the athlete row>"}` using the row's readiness day. The server recomputes the flag from team, membership period, rule version and assessment evidence. Repeating the same operation returns the original event. A stale or mismatched identifier returns 409. Refresh before retrying. For actions send, for example, `{"kind":"adjustment","note":"Reduce practice duration","follow_up_date":"2026-04-04"}`. Use `follow_up` for subsequent notes. Notes require 1–1000 trimmed characters. The follow-up date is optional. Keep sensitive observations out of coach notes.
+
+Events are append-only for the runtime role. Forced RLS limits them to the recording owner and current membership period. Leaving hides prior events even after rejoining. Team or linked profile deletion cascades to these records. No endpoint grants coaches correction rights over athlete logs. The event index supports team and athlete timelines, the unique flag key prevents duplicate decisions, and the rest index supports team and date filtering. Observation queries are batched across athletes. Ranking evaluates matching athletes before slicing the page, so CPU cost grows with roster size and uninterrupted training history.
+
+To verify in [Swagger UI](http://127.0.0.1:8000/docs), open an owned team's roster, filter by name and compare the visible athlete count with `/counts` using the same filters. Acknowledge a demonstration flag twice and confirm one action ID and unchanged readiness. Switch to another coach and verify 404. Run the integration suite with the disposable database setup above and `uv run --locked pytest tests/integration/test_coach_risk.py`.
