@@ -6,6 +6,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import URL, make_url
 from sqlalchemy.exc import ArgumentError
 
+from app.modules.heat.rules import Policies
 from app.modules.readiness.demo import DEFAULTS
 from app.modules.readiness.rules import Thresholds
 
@@ -40,6 +41,9 @@ class Environment(BaseSettings):
 
 
 class Settings(Environment):
+    heat_policies: Policies = {}
+    weather_cache_seconds: int = Field(default=900, ge=60, le=3600)
+    weather_timeout_seconds: float = Field(default=2, ge=0.1, le=5)
     readiness_demo_thresholds: Thresholds = DEFAULTS
     free_team_athlete_limit: int = Field(default=25, ge=1, le=10000)
     team_frontend_origin: str = "http://localhost:3000"

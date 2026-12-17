@@ -7,6 +7,7 @@ from app.db.base import SCHEMA, Base
 from app.modules.accounts import models  # noqa: F401
 from app.modules.analytics import models as analytics_models  # noqa: F401
 from app.modules.coach_risk import models as coach_models  # noqa: F401
+from app.modules.heat import models as heat_models  # noqa: F401
 from app.modules.readiness import models as readiness_models  # noqa: F401
 from app.modules.teams import models as team_models  # noqa: F401
 from app.modules.training_logs import models as training_models  # noqa: F401

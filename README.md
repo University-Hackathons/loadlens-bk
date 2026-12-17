@@ -223,3 +223,7 @@ For review and acknowledgement send `{"day":"2026-04-03","flag_id":"<flag_id fro
 Events are append-only for the runtime role. Forced RLS limits them to the recording owner and current membership period. Leaving hides prior events even after rejoining. Team or linked profile deletion cascades to these records. No endpoint grants coaches correction rights over athlete logs. The event index supports team and athlete timelines, the unique flag key prevents duplicate decisions, and the rest index supports team and date filtering. Observation queries are batched across athletes. Ranking evaluates matching athletes before slicing the page, so CPU cost grows with roster size and uninterrupted training history.
 
 To verify in [Swagger UI](http://127.0.0.1:8000/docs), open an owned team's roster, filter by name and compare the visible athlete count with `/counts` using the same filters. Acknowledge a demonstration flag twice and confirm one action ID and unchanged readiness. Switch to another coach and verify 404. Run the integration suite with the disposable database setup above and `uv run --locked pytest tests/integration/test_coach_risk.py`.
+
+## Venue heat advisor
+
+See [HEAT.md](HEAT.md) for the Open-Meteo integration, forecast and assessment API, reviewed policy settings and verification steps. Apply migration `0011_heat` before starting the updated service.
