@@ -26,6 +26,9 @@ _RUNTIME_CHECK = text("""
        )
        AND to_regclass('loadlens.profiles') IS NOT NULL
        AND to_regclass('loadlens.consents') IS NOT NULL
+       AND to_regclass('loadlens.training_logs') IS NOT NULL
+       AND to_regclass('loadlens.planned_sessions') IS NOT NULL
+       AND to_regclass('loadlens.coach_training_logs') IS NOT NULL
        AND to_regprocedure('loadlens.live_session(uuid)') IS NOT NULL
        AND to_regprocedure('loadlens.join_team(text)') IS NOT NULL
        AND to_regprocedure('loadlens.team_coach_name(uuid)') IS NOT NULL

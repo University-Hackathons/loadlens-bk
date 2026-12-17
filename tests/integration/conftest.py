@@ -1,5 +1,6 @@
 import os
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
+from uuid import uuid4
 
 import pytest
 from pydantic import SecretStr
@@ -80,3 +81,42 @@ def policy_table(migrator: Engine) -> Iterator[None]:
     finally:
         with migrator.begin() as conn:
             conn.execute(text("DROP TABLE loadlens.rls_probe"))
+
+
+type Headers = dict[str, str]
+
+
+@pytest.fixture
+def people(migrator: Engine, signed: Callable[..., str]) -> Iterator[list[Headers]]:
+    ids = []
+    headers = []
+    with migrator.begin() as conn:
+        for role in ["coach", "coach", "athlete", "athlete", "athlete"]:
+            uid, sid = uuid4(), uuid4()
+            ids.append(uid)
+            params = {"id": uid, "sid": sid, "role": role}
+            conn.execute(
+                text(
+                    """INSERT INTO auth.users(id,email,email_confirmed_at)
+                    VALUES(:id,'user@example.org',now())"""
+                ),
+                params,
+            )
+            conn.execute(text("INSERT INTO auth.sessions(id,user_id) VALUES(:sid,:id)"), params)
+            conn.execute(
+                text("""INSERT INTO loadlens.profiles(id,display_name,role,status,minor)
+                VALUES(:id,'Player',:role,'active',false)"""),
+                params,
+            )
+            conn.execute(
+                text(
+                    "INSERT INTO loadlens.consents(profile_id,kind,version) VALUES(:id,'self','v1')"
+                ),
+                params,
+            )
+            headers.append({"Authorization": "Bearer " + signed(sub=str(uid), session_id=str(sid))})
+    try:
+        yield headers
+    finally:
+        with migrator.begin() as conn:
+            conn.execute(text("DELETE FROM auth.users WHERE id=ANY(:ids)"), {"ids": ids})

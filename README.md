@@ -1,6 +1,7 @@
 # LoadLens backend
 
 A Python 3.12 modular monolith with FastAPI, Pydantic v2, SQLAlchemy 2, psycopg 3 and PostgreSQL. See [team and squad management](TEAMS.md) for the team resources, membership rules and invitation flow. See the [Supabase and frontend contract](AUTH.md) for setup, onboarding, approval and deletion.
+See [training session logging](TRAINING_LOGS.md) for the athlete and coach API, retry semantics and analytics recalculation.
 
 ## Start locally without Docker
 
