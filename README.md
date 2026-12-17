@@ -1,6 +1,6 @@
 # LoadLens backend
 
-A Python 3.12 modular monolith with FastAPI, Pydantic v2, SQLAlchemy 2, psycopg 3 and PostgreSQL. Two public probes and four protected account operations are available. See the [Supabase and frontend contract](AUTH.md) for setup, onboarding, approval and deletion.
+A Python 3.12 modular monolith with FastAPI, Pydantic v2, SQLAlchemy 2, psycopg 3 and PostgreSQL. See [team and squad management](TEAMS.md) for the team resources, membership rules and invitation flow. See the [Supabase and frontend contract](AUTH.md) for setup, onboarding, approval and deletion.
 
 ## Start locally without Docker
 
@@ -39,6 +39,8 @@ Process variables override the local `.env`. Never put secrets in Git, frontend 
 | `DATABASE_URL` | Required by the API. Must use the `loadlens_runtime` login. |
 | `MIGRATION_DATABASE_URL` | Required by online Alembic commands. Supply the `loadlens_migrator` login only to the migration job in deployments. |
 | `CORS_ORIGINS` | JSON array of exact frontend origins, e.g. `["https://app.example.org"]`. Defaults to `[]`. Production requires HTTPS. Paths, wildcards and trailing slashes are rejected. GET, POST, PATCH and DELETE without cookie credentials. |
+| `FREE_TEAM_ATHLETE_LIMIT` | New free teams inherit this positive integer (default 25). Existing limits remain unchanged. |
+| `TEAM_FRONTEND_ORIGIN` | Public frontend origin for invitation links. Defaults to `http://localhost:3000`. Set an explicit HTTPS origin in production. |
 | `SUPABASE_ISSUER`, `SUPABASE_AUDIENCE` | Project Auth URL and audience (default `authenticated`). Required for protected calls. |
 | `SUPABASE_DELETION_SECRET` | Offline deletion process only. Never inject into the API or frontend. |
 | `TEST_DATABASE_URL`, `TEST_MIGRATION_DATABASE_URL` | Process-only URLs for disposable local PostgreSQL integration tests. |
@@ -147,11 +149,11 @@ uv sync --locked --no-dev
 uv run --locked --no-dev uvicorn app.main:create_app --factory --host 0.0.0.0 --port 8000 --no-access-log
 ```
 
-The optional image runs as UID 10001. Pass only runtime variables to the service. These commands assume exported `DATABASE_URL`, `SUPABASE_ISSUER` and `CORS_ORIGINS`, and an absolute host path in `CA_FILE` readable by that UID.
+The optional image runs as UID 10001. Pass only runtime variables to the service. These commands assume exported `DATABASE_URL`, `SUPABASE_ISSUER`, `TEAM_FRONTEND_ORIGIN` and `CORS_ORIGINS`, and an absolute host path in `CA_FILE` readable by that UID.
 
 ```sh
 docker build -t loadlens-backend .
-docker run --rm -p 127.0.0.1:8000:8000 -e APP_ENV=production -e DATABASE_URL -e SUPABASE_ISSUER -e CORS_ORIGINS \
+docker run --rm -p 127.0.0.1:8000:8000 -e APP_ENV=production -e DATABASE_URL -e SUPABASE_ISSUER -e TEAM_FRONTEND_ORIGIN -e FREE_TEAM_ATHLETE_LIMIT -e CORS_ORIGINS \
   --mount "type=bind,src=$CA_FILE,dst=/run/secrets/supabase-ca.crt,readonly" loadlens-backend
 ```
 
