@@ -1,7 +1,7 @@
 from typing import Literal
 from urllib.parse import urlsplit
 
-from pydantic import SecretStr, field_validator, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import URL, make_url
 from sqlalchemy.exc import ArgumentError
@@ -37,6 +37,8 @@ class Environment(BaseSettings):
 
 
 class Settings(Environment):
+    free_team_athlete_limit: int = Field(default=25, ge=1, le=10000)
+    team_frontend_origin: str = "http://localhost:3000"
     supabase_issuer: str | None = None
     supabase_audience: str = "authenticated"
 
@@ -72,6 +74,9 @@ class Settings(Environment):
     @model_validator(mode="after")
     def validate_runtime(self) -> "Settings":
         self.connection_url()
+        self.validate_origins([self.team_frontend_origin])
+        if self.app_env == "production" and not self.team_frontend_origin.startswith("https://"):
+            raise ValueError("Set an HTTPS team frontend origin in production")
         if not self.supabase_audience or (
             self.app_env == "production" and not self.supabase_issuer
         ):

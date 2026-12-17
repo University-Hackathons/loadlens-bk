@@ -54,6 +54,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         database = Database(settings)
         app.state.database = database
+        app.state.settings = settings
         app.state.verifier = SupabaseVerifier(settings)
         logger.info("application_started")
         try:

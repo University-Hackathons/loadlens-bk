@@ -29,6 +29,7 @@ def test_invalid_urls_are_redacted(url: str) -> None:
 
 def test_production_settings(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.setenv("TEAM_FRONTEND_ORIGIN", "https://app.example.org")
     monkeypatch.setenv("SUPABASE_ISSUER", "https://project.example/auth/v1")
     monkeypatch.setenv("DATABASE_URL", LOCAL_URL)
     monkeypatch.setenv("CORS_ORIGINS", '["https://app.example.org"]')

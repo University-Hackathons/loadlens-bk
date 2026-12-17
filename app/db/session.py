@@ -27,6 +27,8 @@ _RUNTIME_CHECK = text("""
        AND to_regclass('loadlens.profiles') IS NOT NULL
        AND to_regclass('loadlens.consents') IS NOT NULL
        AND to_regprocedure('loadlens.live_session(uuid)') IS NOT NULL
+       AND to_regprocedure('loadlens.join_team(text)') IS NOT NULL
+       AND to_regprocedure('loadlens.team_coach_name(uuid)') IS NOT NULL
        AND loadlens.actor_id() IS NULL
     FROM pg_catalog.pg_roles AS r WHERE rolname = current_user
 """)
@@ -41,6 +43,8 @@ class Database:
     def __init__(self, settings: Settings) -> None:
         self.engine = create_engine(
             settings.connection_url(),
+            # Membership capacity counts must see the commit that released the team lock.
+            isolation_level="READ COMMITTED",
             pool_pre_ping=True,
             pool_size=5,
             max_overflow=0,

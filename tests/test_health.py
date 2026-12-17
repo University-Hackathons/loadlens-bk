@@ -38,13 +38,18 @@ async def test_unavailable_database(client: AsyncClient) -> None:
 async def test_docs(client: AsyncClient) -> None:
     assert (await client.get("/docs")).status_code == 200
     schema = (await client.get("/openapi.json")).json()
-    assert set(schema["paths"]) == {
+    assert {path for path in schema["paths"] if not path.startswith("/api/v1/teams")} == {
         "/api/v1/health",
         "/api/v1/ready",
         "/api/v1/auth/bootstrap",
         "/api/v1/auth/me",
         "/api/v1/users/me",
     }
+    team_paths = {p for p in schema["paths"] if p.startswith("/api/v1/teams")}
+    assert len(team_paths) == 10
+    for p in team_paths:
+        for operation in schema["paths"][p].values():
+            assert operation["security"] == [{"HTTPBearer": []}]
     for path in ("auth/bootstrap", "auth/me", "users/me"):
         for operation in schema["paths"][f"/api/v1/{path}"].values():
             assert operation["security"] == [{"HTTPBearer": []}]

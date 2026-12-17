@@ -20,7 +20,9 @@ def require_owner(actor: Actor, owner_id: UUID) -> None:
 
 
 def own_profile(actor: Actor, session: IdentitySession) -> Profile:
-    profile = session.get(Profile, actor.subject, with_for_update=True)
+    # FOR NO KEY UPDATE still serializes profile changes, while allowing membership
+    # audit foreign keys to take a key-share lock during a concurrent coach action.
+    profile = session.get(Profile, actor.subject, with_for_update={"key_share": True})
     if profile is None:
         # UPDATE policies hide disabled and deletion-pending rows from locking reads.
         if session.get(Profile, actor.subject) is not None:
