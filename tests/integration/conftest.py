@@ -119,4 +119,6 @@ def people(migrator: Engine, signed: Callable[..., str]) -> Iterator[list[Header
         yield headers
     finally:
         with migrator.begin() as conn:
+            # Clear team audit rows before deleting both ends of their profile references.
+            conn.execute(text("DELETE FROM loadlens.teams WHERE owner_id=ANY(:ids)"), {"ids": ids})
             conn.execute(text("DELETE FROM auth.users WHERE id=ANY(:ids)"), {"ids": ids})
