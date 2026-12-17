@@ -1,12 +1,12 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends
 
 from app.api.dependencies.authorization import RequestSession, require_roles
+from app.api.dependencies.readiness import Engine
 from app.core.errors import ErrorResponse
 from app.modules.accounts.models import Profile
-from app.modules.readiness import service
 from app.modules.readiness.schemas import Assessment, History
 from app.modules.wellness_logs.schemas import LocalDate
 
@@ -27,16 +27,6 @@ router = APIRouter(
 Athlete = Annotated[Profile, Depends(require_roles("athlete"))]
 Coach = Annotated[Profile, Depends(require_roles("coach"))]
 Reader = Annotated[Profile, Depends(require_roles("athlete", "coach"))]
-
-
-def get_engine(request: Request) -> service.Readiness:
-    return service.Readiness(
-        service.policy(request.app.state.settings),
-        getattr(request.app.state, "readiness_provider", service.no_context),
-    )
-
-
-Engine = Annotated[service.Readiness, Depends(get_engine)]
 
 
 @router.get("/me")
