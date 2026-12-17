@@ -31,6 +31,4 @@ Only the owning coach may use the collection and individual GET routes with an e
 
 ## Analytics recalculation
 
-The generated load changes in the edit transaction. Queries over committed logs immediately reflect edits and deletions. There is no cached analytics service yet.
-
-When persisted aggregates are added, enqueue invalidations in the same transaction as each successful mutation. Capture athlete, team and session time before editing or deleting. Invalidate the old local day on deletion, the new day on creation and both scopes on edits, including team or date moves. Never enqueue notes. After commit, deduplicate affected scopes, recompute from surviving logs (clear empty buckets) and rebuild every downstream rolling window containing either day. Make writes idempotent and retry failures. Rollbacks and duplicate POSTs produce no invalidations.
+PostgreSQL recomputes session load and invalidates private snapshots in the same transaction as a change. A move affects both dates. The next analytics request rebuilds the affected range from surviving records. Logging a session clears an existing rest confirmation for the destination date. Deleting that session leaves the date unlogged unless another session remains. See [analytics conventions and operations](ANALYTICS.md).

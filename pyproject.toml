@@ -7,6 +7,8 @@ dependencies = [
     "alembic>=1.16,<2",
     "fastapi>=0.121,<1",
     "httpx>=0.28,<1",
+    "numpy>=2,<3",
+    "pandas>=2.2,<4",
     "psycopg[binary]>=3.2,<4",
     "pydantic>=2.11,<3",
     "pydantic-settings>=2.10,<3",
@@ -18,6 +20,7 @@ dependencies = [
 [dependency-groups]
 dev = [
     "mypy>=1.16,<2",
+    "pandas-stubs>=3.1.2.261202",
     "pytest>=8.4,<10",
     "ruff>=0.12,<1",
 ]

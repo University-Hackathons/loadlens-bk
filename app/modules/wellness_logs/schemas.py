@@ -54,13 +54,17 @@ class SharedLog(Scores):
 
     @computed_field
     def normalized(self) -> Normalized:
-        return Normalized(
-            sleep_quality=(self.sleep_quality - 1) * 25,
-            muscle_soreness=(5 - self.muscle_soreness) * 25,
-            fatigue=(5 - self.fatigue) * 25,
-            stress=(5 - self.stress) * 25,
-            mood=(self.mood - 1) * 25,
-        )
+        return normalize(self)
+
+
+def normalize(scores: Scores) -> Normalized:
+    return Normalized(
+        sleep_quality=(scores.sleep_quality - 1) * 25,
+        muscle_soreness=(5 - scores.muscle_soreness) * 25,
+        fatigue=(5 - scores.fatigue) * 25,
+        stress=(5 - scores.stress) * 25,
+        mood=(scores.mood - 1) * 25,
+    )
 
 
 class PersonalLog(SharedLog):
