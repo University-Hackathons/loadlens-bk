@@ -123,7 +123,7 @@ def roster(
     ):
         raise HTTPException(422)
     term = name.strip().casefold()
-    active = [m for m in members if term in m.name.casefold()]
+    active = [m for m in eligible if term in m.name.casefold()]
     if not active:
         return len(members), []
     ids = [m.id for m in active]
