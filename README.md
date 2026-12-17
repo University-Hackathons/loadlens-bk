@@ -169,3 +169,23 @@ docker run --rm -p 127.0.0.1:8000:8000 -e APP_ENV=production -e DATABASE_URL -e 
 - `app/db/` provides SQLAlchemy metadata and transactional sessions. `migrations/` holds Alembic revisions.
 - `app/modules/`, `app/jobs/` and `app/integrations/` reserve domain, job and adapter boundaries within the same service.
 - `tests/` contains httpx API tests, configuration checks and PostgreSQL integration fixtures.
+
+## Athlete dashboard
+
+GET `/api/v1/dashboard/athlete` uses the signed-in athlete's verified identity, active profile and current consent. No athlete or team parameter is needed. The response uses `Cache-Control: no-store`. The existing schema through migration 0009 and existing environment variables are sufficient.
+
+| Field | Meaning |
+| --- | --- |
+| profile, memberships | Profile summary and all active memberships in unarchived teams, sorted by name then team ID |
+| readiness | Current [readiness assessment](READINESS.md), including evidence limitations, rule maturity and expiry |
+| wellness_today | Athlete-local date and check-in completion. False means no entry for this date |
+| recent_training_logs | Up to five sessions, newest first, excluding notes and sync keys |
+| weekly_training_load | Rolling seven-day load including today. A missing date gives insufficient_data and a null value |
+| analytics, trends | Today's [analytics](ANALYTICS.md) and 14 local dates of acute EWMA, chronic EWMA and wellness scores in ascending order |
+| logging_completeness | Training and wellness percentages over seven dates through today |
+| upcoming_sessions | Up to five future assigned sessions, earliest first. An empty list means none are scheduled |
+| unread_notification_count | Status unavailable, reason not_implemented and null value until notifications exist |
+
+The dashboard shares the readiness evidence window with analytics, trends and wellness completion. Readiness uses completed training days through yesterday. Today's dashboard metrics are provisional. Memberships, recent logs and upcoming sessions each use one projected query. No team roster, session notes or wellness notes are loaded for previews.
+
+To verify locally, authorize an athlete in [Swagger UI](http://127.0.0.1:8000/docs), read the dashboard, submit today's wellness check and read again. Confirm that wellness_today.completed changes and readiness matches GET /api/v1/readiness/me. An anonymous request returns 401 and a coach request returns 403.

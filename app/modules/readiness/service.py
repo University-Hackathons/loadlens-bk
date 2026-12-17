@@ -14,6 +14,7 @@ from app.modules.accounts.models import Profile
 from app.modules.analytics import service as analytics
 from app.modules.analytics.calculations import VERSION
 from app.modules.analytics.engine import DAY, Scope
+from app.modules.analytics.schemas import DailyAnalytics
 from app.modules.readiness.engine import evaluate
 from app.modules.readiness.models import ReadinessSnapshot
 from app.modules.readiness.production import PRODUCTION
@@ -66,9 +67,23 @@ class Readiness:
     rules: RuleSet
     provider: ContextProvider = no_context
 
+    def personal_today(
+        self, session: Session, athlete: Profile
+    ) -> tuple[Assessment, dict[date, DailyAnalytics]]:
+        """Return both outputs from one read of the personal evidence window."""
+        scope = analytics.personal_scope(athlete)
+        history, days = self._window(session, scope, scope.today, scope.today + DAY)
+        return history.items[0], days
+
     def assess(
         self, session: Session, scope: Scope, start: date, until: date, *, force: bool = False
     ) -> History:
+        history, _ = self._window(session, scope, start, until, force=force)
+        return history
+
+    def _window(
+        self, session: Session, scope: Scope, start: date, until: date, *, force: bool = False
+    ) -> tuple[History, dict[date, DailyAnalytics]]:
         if (
             start <= date.min + 62 * DAY
             or until > scope.today + DAY
@@ -122,7 +137,7 @@ class Readiness:
                 row.valid_until = item.valid_until
                 row.payload = item.model_dump(mode="json")
             results.append(item)
-        return History(today=scope.today, items=results)
+        return History(today=scope.today, items=results), days
 
     def single(
         self,
