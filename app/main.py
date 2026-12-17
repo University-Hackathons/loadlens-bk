@@ -5,6 +5,7 @@ from http import HTTPMethod
 from time import perf_counter
 from uuid import uuid4
 
+import httpx
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.base import RequestResponseEndpoint
@@ -15,6 +16,7 @@ from app.core.config import Settings
 from app.core.errors import ErrorResponse, error_response, install_handlers
 from app.core.logging import configure_logging
 from app.db.session import Database
+from app.integrations.open_meteo import OpenMeteo
 
 logger = logging.getLogger("loadlens")
 
@@ -55,11 +57,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         database = Database(settings)
         app.state.database = database
         app.state.settings = settings
+        client = httpx.Client(timeout=settings.weather_timeout_seconds, trust_env=False)
+        app.state.weather = OpenMeteo(client, settings.weather_cache_seconds)
         app.state.verifier = SupabaseVerifier(settings)
         logger.info("application_started")
         try:
             yield
         finally:
+            client.close()
             database.engine.dispose()
             logger.info("application_stopped")
 
