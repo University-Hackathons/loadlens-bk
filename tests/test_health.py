@@ -62,7 +62,7 @@ async def test_docs(client: AsyncClient) -> None:
         "/api/v1/users/me",
     }
     team_paths = {p for p in schema["paths"] if p.startswith("/api/v1/teams")}
-    assert len(team_paths) == 10
+    assert len(team_paths) == 19
     for p in team_paths:
         for operation in schema["paths"][p].values():
             assert operation["security"] == [{"HTTPBearer": []}]
