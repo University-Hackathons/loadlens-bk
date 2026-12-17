@@ -6,6 +6,9 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import URL, make_url
 from sqlalchemy.exc import ArgumentError
 
+from app.modules.readiness.demo import DEFAULTS
+from app.modules.readiness.rules import Thresholds
+
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
 
 
@@ -37,6 +40,7 @@ class Environment(BaseSettings):
 
 
 class Settings(Environment):
+    readiness_demo_thresholds: Thresholds = DEFAULTS
     free_team_athlete_limit: int = Field(default=25, ge=1, le=10000)
     team_frontend_origin: str = "http://localhost:3000"
     supabase_issuer: str | None = None

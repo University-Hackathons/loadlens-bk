@@ -4,6 +4,7 @@ A Python 3.12 modular monolith with FastAPI, Pydantic v2, SQLAlchemy 2, psycopg 
 See [training session logging](TRAINING_LOGS.md) for the athlete and coach API, retry semantics and analytics recalculation.
 See [daily wellness](WELLNESS.md) for local dates, scoring, retries and coach sharing.
 See [sports-science analytics](ANALYTICS.md) for calculation rules, rest days, snapshots and the nightly job.
+See [readiness assessments](READINESS.md) for coaching flags, evidence requirements, configuration and production restrictions.
 
 ## Start locally without Docker
 
