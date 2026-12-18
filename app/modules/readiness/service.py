@@ -15,6 +15,7 @@ from app.modules.analytics import service as analytics
 from app.modules.analytics.calculations import VERSION
 from app.modules.analytics.engine import DAY, Scope
 from app.modules.analytics.schemas import DailyAnalytics
+from app.modules.injuries import context as injuries
 from app.modules.readiness.engine import evaluate
 from app.modules.readiness.models import ReadinessSnapshot
 from app.modules.readiness.production import PRODUCTION
@@ -93,7 +94,12 @@ class Readiness:
         days = {
             row.day: row for row in analytics.snapshots(session, scope, start - 28 * DAY, until)
         }
-        contexts = self.provider(session, scope, start, until)
+        contexts = dict(self.provider(session, scope, start, until))
+        if start <= scope.today < until:
+            signal = injuries.active(session, [scope.athlete_id], scope.team_id).get(
+                scope.athlete_id
+            )
+            contexts[scope.today] = injuries.merge(contexts.get(scope.today, Context()), signal)
         saved: dict[date, ReadinessSnapshot] = {}
         if scope.team_id is None:
             # The verified profile lock serializes personal reads and log edits.
@@ -118,7 +124,8 @@ class Readiness:
         for i in range((until - start).days):
             day = start + i * DAY
             item = evaluate(scope, day, days, self.rules, contexts.get(day, Context()), now)
-            if scope.team_id is None:
+            # Never persist a derived pain flag beyond report access or retention.
+            if scope.team_id is None and item.metrics.active_pain is not True:
                 row = saved.get(day)
                 if row is None:
                     row = ReadinessSnapshot(

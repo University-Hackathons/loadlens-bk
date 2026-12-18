@@ -7,6 +7,7 @@ from app.api.v1 import (
     dashboard,
     health,
     heat,
+    injuries,
     planner,
     readiness,
     teams,
@@ -26,3 +27,4 @@ router.include_router(dashboard.router)
 router.include_router(coach_risk.router)
 router.include_router(heat.router)
 router.include_router(planner.router)
+router.include_router(injuries.router)
