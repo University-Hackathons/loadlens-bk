@@ -16,6 +16,7 @@ from app.modules.heat.engine import assess
 from app.modules.heat.rules import Policies
 from app.modules.heat.schemas import Plan
 from app.modules.heat.service import select_hour
+from app.modules.injuries import context as injuries
 from app.modules.planner import schemas as dto
 from app.modules.planner.service import effective, get, load, members, venue
 from app.modules.readiness.engine import evaluate
@@ -68,6 +69,7 @@ def preview(
     for row in rows:
         day = row.session_at.astimezone(ZoneInfo(zones[row.athlete_id])).date()
         pending[row.athlete_id][day].append(load(row.minutes, row.rpe))
+    pain = injuries.active(session, list(zones), data.team_id)
     for assignment in data.assignments:
         uid = assignment.athlete_id
         scope = Scope(uid, zones[uid], today[uid], data.team_id)
@@ -80,6 +82,7 @@ def preview(
             )
         }
         context = engine.provider(session, scope, start, start + DAY).get(start, Context())
+        context = injuries.merge(context, pain.get(uid))
         readiness = evaluate(scope, start, actual, engine.rules, context, now)
         item = effective(assignment, data.duration_minutes, data.expected_rpe)
         planned = pending[uid]

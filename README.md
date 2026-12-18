@@ -231,3 +231,7 @@ See [HEAT.md](HEAT.md) for the Open-Meteo integration, forecast and assessment A
 ## Coach training planner
 
 Apply migration `0012_planner` before startup. See [PLANNER.md](PLANNER.md) for the calendar, assignments, hypothetical loads, venue heat, coaching adjustments and verification steps.
+
+## Private pain reports
+
+See [Injury reporting](INJURIES.md) for the consent and sharing contract, current readiness signal, urgent guidance sources and required daily purge.

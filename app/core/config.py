@@ -41,6 +41,7 @@ class Environment(BaseSettings):
 
 
 class Settings(Environment):
+    injury_retention_days: int = Field(default=90, ge=1, le=365)
     heat_policies: Policies = {}
     weather_cache_seconds: int = Field(default=900, ge=60, le=3600)
     weather_timeout_seconds: float = Field(default=2, ge=0.1, le=5)

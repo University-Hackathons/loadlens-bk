@@ -8,6 +8,7 @@ from app.modules.accounts import models  # noqa: F401
 from app.modules.analytics import models as analytics_models  # noqa: F401
 from app.modules.coach_risk import models as coach_models  # noqa: F401
 from app.modules.heat import models as heat_models  # noqa: F401
+from app.modules.injuries import models as injury_models  # noqa: F401
 from app.modules.planner import models as planner_models  # noqa: F401
 from app.modules.readiness import models as readiness_models  # noqa: F401
 from app.modules.teams import models as team_models  # noqa: F401

@@ -15,6 +15,7 @@ from app.modules.analytics.engine import DAY, LOOKBACK, Scope, calculate
 from app.modules.analytics.schemas import DailyAnalytics
 from app.modules.coach_risk import schemas as dto
 from app.modules.coach_risk.models import CoachingAction
+from app.modules.injuries import context as injuries
 from app.modules.readiness.engine import evaluate
 from app.modules.readiness.schemas import Assessment, Context, Status
 from app.modules.readiness.service import Readiness
@@ -129,6 +130,7 @@ def roster(
     ids = [m.id for m in active]
     last = day or max(today.values())
     training, rest, wellness = observations(session, team.id, ids, day or min(today.values()), last)
+    pain = injuries.active(session, ids, team.id) if day is None or day in today.values() else {}
     results = []
     flags = {}
     for m in active:
@@ -141,6 +143,8 @@ def roster(
             )
         }
         context = engine.provider(session, scope, target, target + DAY).get(target, Context())
+        if target == scope.today:
+            context = injuries.merge(context, pain.get(m.id))
         assessment = evaluate(scope, target, days, engine.rules, context, now)
         quality = assessment.data_completeness
         state = days[target].data_quality.training_state

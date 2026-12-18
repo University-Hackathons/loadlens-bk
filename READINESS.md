@@ -74,3 +74,5 @@ To connect future modules, register a server-side ContextProvider on app.state.r
 ## Verification
 
 Run `uv run --locked pytest tests/test_readiness.py tests/integration/test_readiness_api.py` with the [disposable PostgreSQL configuration](README.md). In Swagger, read an athlete with no history and verify INSUFFICIENT_DATA. Confirm yesterday as rest and read again. Training coverage should increase by one day. Recalculate and check that equivalent inputs preserve the explanation and refresh the timestamp.
+
+[Injury reporting](INJURIES.md) supplies a live pain signal for today only. Personal assessments include private reports. Coach assessments and plan previews include only open reports currently shared with that team's owner. The service does not save assessments containing an active pain flag or reconstruct past pain from current reports.
