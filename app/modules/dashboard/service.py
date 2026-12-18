@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from app.modules.accounts.models import Profile
 from app.modules.analytics.engine import DAY
 from app.modules.dashboard import schemas as dto
+from app.modules.notifications.service import unread_count
 from app.modules.readiness.service import Readiness
 from app.modules.teams.models import Membership, Team
 from app.modules.teams.service import visible_teams
@@ -66,5 +67,5 @@ def athlete_dashboard(
             training=today.training_completeness, wellness=today.wellness_completeness
         ),
         upcoming_sessions=planned_options(session, athlete, upcoming=True, limit=PREVIEW_LIMIT),
-        unread_notification_count=dto.NotificationsUnavailable(),
+        unread_notification_count=dto.UnreadCount(value=unread_count(session)),
     )

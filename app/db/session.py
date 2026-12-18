@@ -34,6 +34,9 @@ _RUNTIME_CHECK = text("""
        AND to_regclass('loadlens.injury_private_descriptions') IS NOT NULL
        AND to_regclass('loadlens.injury_access') IS NOT NULL
        AND to_regclass('loadlens.injury_notification_events') IS NOT NULL
+       AND to_regclass('loadlens.notifications') IS NOT NULL
+       AND to_regclass('loadlens.notification_preferences') IS NOT NULL
+       AND to_regclass('loadlens.push_subscriptions') IS NOT NULL
        AND to_regclass('loadlens.rest_days') IS NOT NULL
        AND to_regclass('loadlens.analytics_members') IS NOT NULL
        AND to_regclass('loadlens.consents') IS NOT NULL
