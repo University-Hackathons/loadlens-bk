@@ -9,7 +9,7 @@ from app.core.errors import ErrorResponse
 from app.modules.accounts.models import Profile
 from app.modules.training_logs import schemas as dto
 from app.modules.training_logs import service
-from app.modules.training_logs.models import DeletedSubmission, PlannedSession, TrainingLog
+from app.modules.training_logs.models import DeletedSubmission, TrainingLog
 
 router = APIRouter(
     prefix="/training-logs",
@@ -86,13 +86,7 @@ def history(
 
 @router.get("/planned-sessions")
 def planned_sessions(session: RequestSession, athlete: Athlete) -> list[dto.PlannedOption]:
-    rows = session.scalars(
-        select(PlannedSession)
-        .where(PlannedSession.athlete_id == athlete.id)
-        .order_by(PlannedSession.session_at.desc(), PlannedSession.id)
-        .limit(100)
-    )
-    return [dto.PlannedOption.model_validate(row) for row in rows]
+    return service.planned_options(session, athlete, upcoming=False, limit=100)
 
 
 @router.get("/{log_id}")
@@ -125,12 +119,15 @@ def edit_log(
 ) -> dto.PersonalLog:
     """Edit your session. Pass null to clear notes, planned session or team association."""
     log = service.own_log(session, athlete, log_id)
-    service.check_team(session, data.team_id if "team_id" in data.model_fields_set else log.team_id)
-    if (
-        "planned_session_id" in data.model_fields_set
-        and data.planned_session_id != log.planned_session_id
-    ):
-        service.check_plan(session, athlete, data.planned_session_id)
+    team_id = data.team_id if "team_id" in data.model_fields_set else log.team_id
+    plan_id = (
+        data.planned_session_id
+        if "planned_session_id" in data.model_fields_set
+        else log.planned_session_id
+    )
+    service.check_team(session, team_id)
+    if (plan_id, team_id) != (log.planned_session_id, log.team_id):
+        service.check_plan(session, athlete, plan_id, team_id)
     for key, value in data.model_dump(exclude_unset=True).items():
         setattr(log, key, value)
     session.flush()

@@ -1,4 +1,4 @@
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.modules.accounts.models import Profile
@@ -7,8 +7,8 @@ from app.modules.dashboard import schemas as dto
 from app.modules.readiness.service import Readiness
 from app.modules.teams.models import Membership, Team
 from app.modules.teams.service import visible_teams
-from app.modules.training_logs.models import PlannedSession, TrainingLog
-from app.modules.training_logs.schemas import PlannedOption
+from app.modules.training_logs.models import TrainingLog
+from app.modules.training_logs.service import planned_options
 
 PREVIEW_LIMIT = 5
 TREND_DAYS = 14
@@ -46,15 +46,6 @@ def athlete_dashboard(
         .order_by(TrainingLog.session_at.desc(), TrainingLog.id.desc())
         .limit(PREVIEW_LIMIT)
     )
-    upcoming = (
-        select(PlannedSession.id, PlannedSession.title, PlannedSession.session_at)
-        .where(
-            PlannedSession.athlete_id == athlete.id,
-            PlannedSession.session_at > func.now(),
-        )
-        .order_by(PlannedSession.session_at, PlannedSession.id)
-        .limit(PREVIEW_LIMIT)
-    )
     return dto.AthleteDashboard(
         profile=dto.ProfileSummary.model_validate(athlete),
         memberships=[
@@ -74,8 +65,6 @@ def athlete_dashboard(
         logging_completeness=dto.LoggingCompleteness(
             training=today.training_completeness, wellness=today.wellness_completeness
         ),
-        upcoming_sessions=[
-            PlannedOption.model_validate(row) for row in session.execute(upcoming).mappings()
-        ],
+        upcoming_sessions=planned_options(session, athlete, upcoming=True, limit=PREVIEW_LIMIT),
         unread_notification_count=dto.NotificationsUnavailable(),
     )
