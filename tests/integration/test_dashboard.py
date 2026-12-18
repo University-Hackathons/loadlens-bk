@@ -23,9 +23,8 @@ async def test_empty_and_incomplete(client: AsyncClient, people: list[Headers]) 
     assert data["profile"]["role"] == "athlete"
     assert data["memberships"] == data["recent_training_logs"] == data["upcoming_sessions"] == []
     assert data["unread_notification_count"] == {
-        "status": "unavailable",
-        "reason": "not_implemented",
-        "value": None,
+        "status": "available",
+        "value": 0,
     }
     assert data["readiness"]["status"] == "INSUFFICIENT_DATA"
     assert data["weekly_training_load"]["status"] == "insufficient_data"

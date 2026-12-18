@@ -171,7 +171,11 @@ def edit(session: Session, plan: Plan, data: dto.Edit) -> dto.SessionView:
     fields["assignments"] = [
         a.model_dump(include=set(dto.Assignment.model_fields)) for a in original.assignments
     ]
-    fields.update(data.model_dump(exclude_unset=True))
+    changes = data.model_dump(exclude_unset=True)
+    # Retrying an identical edit must not recreate links and alert the squad twice.
+    if all(fields[key] == value for key, value in changes.items()):
+        return original
+    fields.update(changes)
     try:
         updated = dto.Create.model_validate(fields)
     except ValidationError as exc:

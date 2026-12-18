@@ -72,10 +72,9 @@ class LoggingCompleteness(BaseModel):
     wellness: Metric
 
 
-class NotificationsUnavailable(BaseModel):
-    status: Literal["unavailable"] = "unavailable"
-    reason: Literal["not_implemented"] = "not_implemented"
-    value: None = None
+class UnreadCount(BaseModel):
+    status: Literal["available"] = "available"
+    value: int
 
 
 class AthleteDashboard(BaseModel):
@@ -93,4 +92,4 @@ class AthleteDashboard(BaseModel):
         description="Seven local dates through today, in percent."
     )
     upcoming_sessions: list[PlannedOption]
-    unread_notification_count: NotificationsUnavailable
+    unread_notification_count: UnreadCount

@@ -1,0 +1,4 @@
+# User crontab example. Install only on a dedicated offline worker with secure environment.
+# Change /srv/loadlens to the installation directory. Use a supervisor to capture failures.
+*/15 * * * * cd /srv/loadlens && .venv/bin/python -m app.jobs.notifications schedule
+* * * * * cd /srv/loadlens && .venv/bin/python -m app.jobs.notifications deliver

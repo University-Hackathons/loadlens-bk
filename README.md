@@ -41,7 +41,7 @@ Process variables override the local `.env`. Never put secrets in Git, frontend 
 | --- | --- |
 | `APP_ENV` | `development` by default, `test`, or `production`. Explicitly use `production` in deployments. |
 | `DATABASE_URL` | Required by the API. Must use the `loadlens_runtime` login. |
-| `MIGRATION_DATABASE_URL` | Required by online Alembic commands. Supply the `loadlens_migrator` login only to the migration job in deployments. |
+| `MIGRATION_DATABASE_URL` | Required by online Alembic commands. Supply the `loadlens_migrator` login only to isolated migration and offline operator jobs. |
 | `CORS_ORIGINS` | JSON array of exact frontend origins, e.g. `["https://app.example.org"]`. Defaults to `[]`. Production requires HTTPS. Paths, wildcards and trailing slashes are rejected. GET, POST, PATCH and DELETE without cookie credentials. |
 | `FREE_TEAM_ATHLETE_LIMIT` | New free teams inherit this positive integer (default 25). Existing limits remain unchanged. |
 | `TEAM_FRONTEND_ORIGIN` | Public frontend origin for invitation links. Defaults to `http://localhost:3000`. Set an explicit HTTPS origin in production. |
@@ -184,7 +184,7 @@ GET `/api/v1/dashboard/athlete` uses the signed-in athlete's verified identity, 
 | analytics, trends | Today's [analytics](ANALYTICS.md) and 14 local dates of acute EWMA, chronic EWMA and wellness scores in ascending order |
 | logging_completeness | Training and wellness percentages over seven dates through today |
 | upcoming_sessions | Up to five future assigned sessions, earliest first. An empty list means none are scheduled |
-| unread_notification_count | Status unavailable, reason not_implemented and null value until notifications exist |
+| unread_notification_count | Status available with the current visible unread count in value |
 
 The dashboard shares the readiness evidence window with analytics, trends and wellness completion. Readiness uses completed training days through yesterday. Today's dashboard metrics are provisional. Memberships, recent logs and upcoming sessions each use one projected query. No team roster, session notes or wellness notes are loaded for previews.
 
@@ -235,3 +235,7 @@ Apply migration `0012_planner` before startup. See [PLANNER.md](PLANNER.md) for 
 ## Private pain reports
 
 See [Injury reporting](INJURIES.md) for the consent and sharing contract, current readiness signal, urgent guidance sources and required daily purge.
+
+## Notifications
+
+[Notification contract and deployment](NOTIFICATIONS.md) covers the inbox, push opt-in, Firebase configuration and two independent scheduled worker commands. The scheduler includes nightly analytics and readiness. It supersedes the standalone analytics cron.
