@@ -2,14 +2,15 @@ from hashlib import sha256
 from uuid import UUID
 
 from fastapi import HTTPException
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from app.db.base import Base
 from app.modules.accounts.models import Profile
+from app.modules.planner.models import AthleteSessionAssignment, PlannedSession
 from app.modules.teams.models import Team
 from app.modules.training_logs import schemas as dto
-from app.modules.training_logs.models import DeletedSubmission, PlannedSession, TrainingLog
+from app.modules.training_logs.models import DeletedSubmission, TrainingLog
 
 # A separate selectable avoids ever loading notes or sync keys for a coach.
 coach_logs = (
@@ -55,7 +56,7 @@ def create(session: Session, athlete: Profile, data: dto.CreateLog) -> tuple[Tra
     if session.get(DeletedSubmission, (athlete.id, data.idempotency_id)):
         raise HTTPException(409)
     check_team(session, data.team_id)
-    check_plan(session, athlete, data.planned_session_id)
+    check_plan(session, athlete, data.planned_session_id, data.team_id)
     log = TrainingLog(**data.model_dump(), athlete_id=athlete.id, submission_hash=digest)
     session.add(log)
     session.flush()
@@ -69,8 +70,45 @@ def own_log(session: Session, athlete: Profile, log_id: UUID) -> TrainingLog:
     return log
 
 
-def check_plan(session: Session, athlete: Profile, plan_id: UUID | None) -> None:
+def check_plan(
+    session: Session, athlete: Profile, plan_id: UUID | None, team_id: UUID | None
+) -> None:
     if plan_id:
         plan = session.get(PlannedSession, plan_id)
-        if not plan or plan.athlete_id != athlete.id:
+        if (
+            not plan
+            or plan.status not in ("scheduled", "completed")
+            or (plan.athlete_id != athlete.id and (not team_id or plan.team_id != team_id))
+        ):
             raise HTTPException(422)
+
+
+def planned_options(
+    session: Session, athlete: Profile, *, upcoming: bool, limit: int
+) -> list[dto.PlannedOption]:
+    """Return the athlete's visible plan and prescribed overrides, including legacy plans."""
+    plan = PlannedSession
+    assignment = AthleteSessionAssignment
+    query = select(
+        plan.id,
+        plan.title,
+        plan.session_at,
+        plan.team_id,
+        func.coalesce(assignment.duration_minutes, plan.duration_minutes).label("duration_minutes"),
+        func.coalesce(assignment.expected_rpe, plan.expected_rpe).label("expected_rpe"),
+    ).outerjoin(
+        assignment,
+        (assignment.planned_session_id == plan.id) & (assignment.athlete_id == athlete.id),
+    )
+    if upcoming:
+        query = query.where(plan.status == "scheduled", plan.session_at > func.now()).order_by(
+            plan.session_at, plan.id
+        )
+    else:
+        query = query.where(plan.status.in_(("scheduled", "completed"))).order_by(
+            plan.session_at.desc(), plan.id
+        )
+    return [
+        dto.PlannedOption.model_validate(row)
+        for row in session.execute(query.limit(limit)).mappings()
+    ]

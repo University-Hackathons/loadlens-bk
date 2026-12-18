@@ -1,7 +1,7 @@
 from datetime import datetime
 from uuid import UUID, uuid4
 
-from sqlalchemy import Computed, DateTime, ForeignKey, Index, UniqueConstraint, func
+from sqlalchemy import Computed, DateTime, ForeignKey, Index, UniqueConstraint, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -13,6 +13,12 @@ class TrainingLog(Base):
         UniqueConstraint("athlete_id", "idempotency_id", name="uq_training_submission"),
         Index("ix_training_history", "athlete_id", "session_at", "id"),
         Index("ix_training_team", "team_id", "session_at", "id"),
+        Index(
+            "ix_logged_plan",
+            "planned_session_id",
+            "athlete_id",
+            postgresql_where=text("planned_session_id IS NOT NULL"),
+        ),
     )
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     athlete_id: Mapped[UUID] = mapped_column(ForeignKey("loadlens.profiles.id", ondelete="CASCADE"))
@@ -44,14 +50,3 @@ class DeletedSubmission(Base):
         ForeignKey("loadlens.profiles.id", ondelete="CASCADE"), primary_key=True
     )
     idempotency_id: Mapped[UUID] = mapped_column(primary_key=True)
-
-
-class PlannedSession(Base):
-    __tablename__ = "planned_sessions"
-
-    id: Mapped[UUID] = mapped_column(primary_key=True)
-    athlete_id: Mapped[UUID] = mapped_column(
-        ForeignKey("loadlens.profiles.id", ondelete="CASCADE"), index=True
-    )
-    title: Mapped[str]
-    session_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

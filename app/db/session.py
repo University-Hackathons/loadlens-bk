@@ -34,6 +34,8 @@ _RUNTIME_CHECK = text("""
        AND to_regclass('loadlens.consents') IS NOT NULL
        AND to_regclass('loadlens.training_logs') IS NOT NULL
        AND to_regclass('loadlens.planned_sessions') IS NOT NULL
+       AND to_regclass('loadlens.athlete_session_assignments') IS NOT NULL
+       AND to_regclass('loadlens.pending_plan_loads') IS NOT NULL
        AND to_regclass('loadlens.coach_training_logs') IS NOT NULL
        AND to_regclass('loadlens.wellness_logs') IS NOT NULL
        AND to_regclass('loadlens.wellness_submissions') IS NOT NULL

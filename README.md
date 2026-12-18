@@ -227,3 +227,7 @@ To verify in [Swagger UI](http://127.0.0.1:8000/docs), open an owned team's rost
 ## Venue heat advisor
 
 See [HEAT.md](HEAT.md) for the Open-Meteo integration, forecast and assessment API, reviewed policy settings and verification steps. Apply migration `0011_heat` before starting the updated service.
+
+## Coach training planner
+
+Apply migration `0012_planner` before startup. See [PLANNER.md](PLANNER.md) for the calendar, assignments, hypothetical loads, venue heat, coaching adjustments and verification steps.

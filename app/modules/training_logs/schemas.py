@@ -104,3 +104,6 @@ class PlannedOption(BaseModel):
     id: UUID
     title: str
     session_at: datetime
+    team_id: UUID | None = None
+    duration_minutes: Minutes | None = None
+    expected_rpe: Effort | None = None
