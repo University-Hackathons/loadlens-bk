@@ -15,9 +15,8 @@ from app.modules.accounts.models import Profile
 from app.modules.notifications.models import Delivery, Notification, Preferences, Subscription
 
 
-def allowed(session: Session, item: Notification, now: datetime) -> bool:
-    profile = session.get(Profile, item.user_id)
-    if not profile or profile.deletion_requested_at:
+def allowed(session: Session, item: Notification, now: datetime, profile: Profile) -> bool:
+    if profile.deletion_requested_at:
         return False
     try:
         active_profile(profile, session)
@@ -81,12 +80,18 @@ def deliver(operator: Engine, db: Database, provider: PushProvider, limit: int =
                 session.delete(device)
                 continue
             with db.session(item.user_id) as scoped:
-                if device.user_id != item.user_id or not allowed(scoped, item, now):
+                profile = scoped.get(Profile, item.user_id)
+                if (
+                    not profile
+                    or device.user_id != item.user_id
+                    or not allowed(scoped, item, now, profile)
+                ):
                     attempt.state = "cancelled"
                     continue
+                language = profile.language
             attempt.attempts += 1
             try:
-                result = provider.send(device.token, item.id)
+                result = provider.send(device.token, item.id, language)
             except Exception:
                 result = Result("retry")
             if result.state == "invalid":

@@ -4,6 +4,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, model_validator
 
+from app.core.localization import Message, render
+
 Kind = Literal[
     "wellness_reminder",
     "training_reminder",
@@ -61,7 +63,7 @@ class UnreadCount(BaseModel):
     unread_count: int
 
 
-class Item(BaseModel):
+class Notice(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: UUID
     kind: Kind
@@ -71,6 +73,22 @@ class Item(BaseModel):
     session_count: int | None
     created_at: datetime
     read_at: datetime | None
+
+
+class Item(Notice):
+    message: Message
+
+    @classmethod
+    def localized(cls, row: object, language: str) -> Self:
+        notice = Notice.model_validate(row)
+        key = f"notifications.{notice.kind}"
+        params: dict[str, int | str] = {}
+        if notice.kind == "weekly_summary":
+            if notice.local_day is None or notice.session_count is None:
+                key += "_unavailable"
+            else:
+                params = {"week_start": notice.local_day.isoformat(), "count": notice.session_count}
+        return cls(**notice.model_dump(), message=render(key, language, **params))
 
 
 class Inbox(BaseModel):

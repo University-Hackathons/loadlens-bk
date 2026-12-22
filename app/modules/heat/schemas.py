@@ -2,7 +2,15 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, FiniteFloat, field_validator
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    FiniteFloat,
+    computed_field,
+    field_validator,
+)
 
 
 class Plan(BaseModel):
@@ -57,19 +65,40 @@ class ForecastSeries(Forecast):
 HeatStatus = Literal["GO", "CAUTION", "STOP", "UNKNOWN"]
 
 
-class Assessment(BaseModel):
+class HeatExplanation(BaseModel):
+    """Sinhala and Tamil heat-safety wording requires native-speaker and domain review."""
+
+    key: str
+    parameters: dict[str, FiniteFloat | str]
+
+
+class Advice(BaseModel):
+    heat_index_c: FiniteFloat | None
+    recommendation: HeatStatus
+    reason: str
+    caution_c: FiniteFloat | None = None
+    stop_c: FiniteFloat | None = None
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def explanation(self) -> HeatExplanation:
+        # Derive from the recorded values, including for snapshots predating localization.
+        parameters: dict[str, float | str] = {"recommendation": self.recommendation}
+        for name in ("heat_index_c", "caution_c", "stop_c"):
+            value = getattr(self, name)
+            if value is not None:
+                parameters[name] = value
+        return HeatExplanation(key=self.reason, parameters=parameters)
+
+
+class Assessment(Advice):
     id: UUID
     assessed_at: AwareDatetime
     forecast: Forecast
     method: Literal["nws_heat_index_v1"] = "nws_heat_index_v1"
-    heat_index_c: FiniteFloat | None
-    recommendation: HeatStatus
-    reason: str
     rule_version: str | None
     source: str | None
     school_directive: str | None
-    caution_c: FiniteFloat | None = None
-    stop_c: FiniteFloat | None = None
     guidance: list[str]
     limitations: list[str] = [
         "heat.shade_light_wind",
@@ -80,11 +109,8 @@ class Assessment(BaseModel):
     ]
 
 
-class ComparisonSlot(BaseModel):
+class ComparisonSlot(Advice):
     time: AwareDatetime
-    heat_index_c: FiniteFloat | None
-    recommendation: HeatStatus
-    reason: str
 
 
 class Preview(BaseModel):
