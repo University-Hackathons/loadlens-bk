@@ -29,7 +29,9 @@ def daily(session: Session, athlete_id: UUID, day: date) -> WellnessLog | None:
     )
 
 
-def save(session: Session, athlete: Profile, data: dto.CheckIn) -> tuple[WellnessLog, bool]:
+def save(
+    session: Session, athlete: Profile, data: dto.CheckIn, *, offline: bool = False
+) -> tuple[WellnessLog, bool]:
     # own_profile serializes writes by this athlete, including timezone changes.
     digest = sha256(data.model_dump_json().encode()).hexdigest()
     prior = session.get(WellnessSubmission, (athlete.id, data.idempotency_id))
@@ -40,7 +42,8 @@ def save(session: Session, athlete: Profile, data: dto.CheckIn) -> tuple[Wellnes
         if current is None:
             raise HTTPException(409)
         return current, False
-    if data.wellness_date != local_today(athlete.timezone):
+    today = local_today(athlete.timezone)
+    if data.wellness_date > today or (not offline and data.wellness_date != today):
         raise HTTPException(422)
     if data.shared_team_id and not session.scalar(
         text("SELECT loadlens.lock_training_team(:team)"), {"team": data.shared_team_id}
@@ -52,7 +55,11 @@ def save(session: Session, athlete: Profile, data: dto.CheckIn) -> tuple[Wellnes
         log = WellnessLog(athlete_id=athlete.id, **data.model_dump())
         session.add(log)
     else:
-        for key, value in data.model_dump(exclude={"wellness_date"}).items():
+        excluded = {"wellness_date"}
+        if offline:
+            # A minimal offline ratings update leaves omitted private notes and sharing intact.
+            excluded.update({"notes", "shared_team_id"} - data.model_fields_set)
+        for key, value in data.model_dump(exclude=excluded).items():
             setattr(log, key, value)
     session.add(
         WellnessSubmission(
@@ -63,6 +70,7 @@ def save(session: Session, athlete: Profile, data: dto.CheckIn) -> tuple[Wellnes
         )
     )
     session.flush()
+    session.refresh(log)
     return log, created
 
 

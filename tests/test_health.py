@@ -44,6 +44,7 @@ async def test_docs(client: AsyncClient) -> None:
         "/api/v1/heat/assessment",
         "/api/v1/heat/assessment/history",
         "/api/v1/dashboard/athlete",
+        "/api/v1/sync/batch",
         "/api/v1/notifications",
         "/api/v1/notifications/read-all",
         "/api/v1/notifications/{notification_id}",
@@ -93,6 +94,7 @@ async def test_docs(client: AsyncClient) -> None:
     for path in (
         "auth/bootstrap",
         "dashboard/athlete",
+        "sync/batch",
         "notifications",
         "notifications/read-all",
         "notifications/{notification_id}",

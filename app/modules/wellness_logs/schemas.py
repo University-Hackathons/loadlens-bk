@@ -68,6 +68,7 @@ def normalize(scores: Scores) -> Normalized:
 
 
 class PersonalLog(SharedLog):
+    version: int
     id: UUID
     notes: str | None
     idempotency_id: UUID

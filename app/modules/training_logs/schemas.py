@@ -87,6 +87,7 @@ class TeamLog(BaseModel):
 
 
 class PersonalLog(TeamLog):
+    version: int
     planned_session_id: UUID | None
     notes: str | None
     idempotency_id: UUID

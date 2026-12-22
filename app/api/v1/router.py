@@ -11,6 +11,7 @@ from app.api.v1 import (
     notifications,
     planner,
     readiness,
+    sync,
     teams,
     training_logs,
     wellness_logs,
@@ -30,3 +31,4 @@ router.include_router(heat.router)
 router.include_router(planner.router)
 router.include_router(injuries.router)
 router.include_router(notifications.router)
+router.include_router(sync.router)
