@@ -243,3 +243,7 @@ See [Injury reporting](INJURIES.md) for the consent and sharing contract, curren
 ## Offline synchronization
 
 See [batch synchronization](SYNC.md) for versioned training and wellness submissions, queue ownership, conflict handling, examples and retry behavior. Migration 0015 requires no new environment variables.
+
+## Localization
+
+See [backend localization](LOCALIZATION.md) for saved language preferences, notification templates, structured explanations, stable errors and the safety translation review checklist.

@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, StringConstraints, field_validator, 
 from pydantic.json_schema import SkipJsonSchema
 
 from app.api.dependencies.authorization import Role
+from app.core.localization import Language as Language
 
 Name = Annotated[
     str,
@@ -13,7 +14,6 @@ Name = Annotated[
         strip_whitespace=True, min_length=1, max_length=80, pattern=r"^[^\x00-\x1f\x7f]+$"
     ),
 ]
-Language = Literal["en", "si", "ta"]
 
 
 class Registration(BaseModel):

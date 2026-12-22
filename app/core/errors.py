@@ -1,11 +1,25 @@
 from collections.abc import Mapping
-from http import HTTPStatus
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from starlette.exceptions import HTTPException
+
+# Public wire values must remain stable across Python releases and translations.
+CODES = {
+    400: "bad_request",
+    401: "unauthorized",
+    403: "forbidden",
+    404: "not_found",
+    405: "method_not_allowed",
+    409: "conflict",
+    413: "request_entity_too_large",
+    422: "unprocessable_entity",
+    429: "too_many_requests",
+    500: "internal_server_error",
+    503: "service_unavailable",
+}
 
 
 class ErrorResponse(BaseModel):
@@ -16,10 +30,7 @@ class ErrorResponse(BaseModel):
 def error_response(
     request: Request, status: int, headers: Mapping[str, str] | None = None
 ) -> JSONResponse:
-    try:
-        code = HTTPStatus(status).name.lower()
-    except ValueError:
-        code = "request_failed"
+    code = CODES.get(status, "request_failed")
     error = ErrorResponse(code=code, request_id=request.state.request_id)
     return JSONResponse(error.model_dump(), status_code=status, headers=headers)
 

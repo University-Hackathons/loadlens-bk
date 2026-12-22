@@ -49,6 +49,8 @@ class Metrics(BaseModel):
 
 
 class Explanation(BaseModel):
+    """Health translations require native-speaker and domain review before production."""
+
     key: str
     parameters: dict[str, FiniteFloat | str | bool] = Field(default_factory=dict)
 

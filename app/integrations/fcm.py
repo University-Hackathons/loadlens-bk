@@ -12,6 +12,8 @@ import httpx
 import jwt
 from pydantic import BaseModel, Field, SecretStr
 
+from app.core.localization import render
+
 TOKEN_URL = "https://oauth2.googleapis.com/token"
 SCOPE = "https://www.googleapis.com/auth/firebase.messaging"
 
@@ -23,7 +25,7 @@ class Result:
 
 
 class PushProvider(Protocol):
-    def send(self, token: str, notification_id: UUID) -> Result: ...
+    def send(self, token: str, notification_id: UUID, language: str = "en") -> Result: ...
 
 
 class Credentials(BaseModel):
@@ -77,7 +79,7 @@ class Firebase:
             self.expires = now + int(body["expires_in"]) - 60
         return self.access
 
-    def send(self, token: str, notification_id: UUID) -> Result:
+    def send(self, token: str, notification_id: UUID, language: str = "en") -> Result:
         try:
             url = f"https://fcm.googleapis.com/v1/projects/{self.credentials.project_id}/messages:send"
             response = self.client.post(
@@ -90,7 +92,7 @@ class Firebase:
                             "headers": {"TTL": "1800"},
                             "notification": {
                                 "title": "LoadLens",
-                                "body": "Open LoadLens to view an update.",
+                                "body": render("notifications.push", language).text,
                                 "tag": str(notification_id),
                             },
                         },

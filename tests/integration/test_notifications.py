@@ -31,8 +31,10 @@ class Provider:
     def __init__(self, *results: Result):
         self.results = list(results)
         self.sent: list[UUID] = []
+        self.languages: list[str] = []
 
-    def send(self, token: str, notification_id: UUID) -> Result:
+    def send(self, token: str, notification_id: UUID, language: str = "en") -> Result:
+        self.languages.append(language)
         assert token == device["token"]
         self.sent.append(notification_id)
         return self.results.pop(0)

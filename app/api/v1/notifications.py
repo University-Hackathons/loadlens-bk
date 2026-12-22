@@ -30,12 +30,13 @@ router = APIRouter(
 
 @router.get("/notifications")
 def inbox(
+    actor: ActiveProfile,
     session: RequestSession,
     unread_only: bool = False,
     limit: Annotated[int, Query(ge=1, le=100)] = 25,
     offset: Annotated[int, Query(ge=0, le=100000)] = 0,
 ) -> dto.Inbox:
-    """Newest visible notifications first. Kind is a localization key."""
+    """Use the current profile language with English fallback."""
     query = select(Notification)
     if unread_only:
         query = query.where(Notification.read_at.is_(None))
@@ -46,7 +47,7 @@ def inbox(
     ).all()
     unread = unread_count(session)
     return dto.Inbox(
-        items=[dto.Item.model_validate(row) for row in rows[:limit]],
+        items=[dto.Item.localized(row, actor.language) for row in rows[:limit]],
         unread_count=unread,
         limit=limit,
         offset=offset,
@@ -66,13 +67,15 @@ def mark_all(session: RequestSession) -> dto.UnreadCount:
 
 
 @router.patch("/notifications/{notification_id}")
-def mark(notification_id: UUID, data: dto.Read, session: RequestSession) -> dto.Item:
+def mark(
+    notification_id: UUID, data: dto.Read, actor: ActiveProfile, session: RequestSession
+) -> dto.Item:
     row = session.get(Notification, notification_id)
     if not row:
         raise HTTPException(404)
     row.read_at = (row.read_at or datetime.now(UTC)) if data.read else None
     session.flush()
-    return dto.Item.model_validate(row)
+    return dto.Item.localized(row, actor.language)
 
 
 @router.get("/notification-preferences")

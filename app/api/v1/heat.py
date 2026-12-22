@@ -110,6 +110,8 @@ def preview(
                 heat_index_c=result.heat_index_c,
                 recommendation=result.recommendation,
                 reason=result.reason,
+                caution_c=result.caution_c,
+                stop_c=result.stop_c,
             )
         )
     return dto.Preview(
@@ -135,7 +137,7 @@ def assessment(
             id=result.id,
             venue_id=plan.venue_id,
             assessed_at=result.assessed_at,
-            payload=result.model_dump(mode="json"),
+            payload=result.model_dump(mode="json", exclude={"explanation"}),
         )
     )
     session.flush()
