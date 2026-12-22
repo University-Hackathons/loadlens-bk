@@ -239,3 +239,7 @@ See [Injury reporting](INJURIES.md) for the consent and sharing contract, curren
 ## Notifications
 
 [Notification contract and deployment](NOTIFICATIONS.md) covers the inbox, push opt-in, Firebase configuration and two independent scheduled worker commands. The scheduler includes nightly analytics and readiness. It supersedes the standalone analytics cron.
+
+## Offline synchronization
+
+See [batch synchronization](SYNC.md) for versioned training and wellness submissions, queue ownership, conflict handling, examples and retry behavior. Migration 0015 requires no new environment variables.

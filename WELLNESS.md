@@ -44,3 +44,5 @@ Athlete history is personal. Each entry defaults to private. Setting shared_team
 DELETE `/api/v1/wellness-logs/sharing/{team_id}` as the athlete to revoke sharing across all dates for that team (204). Personal history remains. Membership loss, team archive or missing athlete consent blocks access. Rejoining alone does not reactivate old shares. The view checks the current membership start against the last explicit save. Keep its consent rules aligned with account policy v1.
 
 Forced row security limits base tables to the athlete under the restricted runtime identity. Submission receipts retain the UUID, date, athlete and request digest for retry protection. Profile deletion cascades to both tables. Do not log request bodies or send wellness data to telemetry.
+
+Personal responses now include version. [Offline synchronization](SYNC.md) accepts delayed check-ins for prior local dates and requires a matching version to replace ratings. The single-record endpoint still accepts new check-ins only for today.

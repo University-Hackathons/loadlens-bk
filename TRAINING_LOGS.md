@@ -32,3 +32,5 @@ Only the owning coach may use the collection and individual GET routes with an e
 ## Analytics recalculation
 
 PostgreSQL recomputes session load and invalidates private snapshots in the same transaction as a change. A move affects both dates. The next analytics request rebuilds the affected range from surviving records. Logging a session clears an existing rest confirmation for the destination date. Deleting that session leaves the date unlogged unless another session remains. See [analytics conventions and operations](ANALYTICS.md).
+
+Personal responses now include version. See [offline synchronization](SYNC.md) for conditional edits and deletes and reusing the original submission key during retries.

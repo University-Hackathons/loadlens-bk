@@ -12,6 +12,7 @@ from app.modules.injuries import models as injury_models  # noqa: F401
 from app.modules.notifications import models as notification_models  # noqa: F401
 from app.modules.planner import models as planner_models  # noqa: F401
 from app.modules.readiness import models as readiness_models  # noqa: F401
+from app.modules.sync import models as sync_models  # noqa: F401
 from app.modules.teams import models as team_models  # noqa: F401
 from app.modules.training_logs import models as training_models  # noqa: F401
 from app.modules.wellness_logs import models as wellness_models  # noqa: F401

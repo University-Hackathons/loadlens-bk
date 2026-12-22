@@ -9,7 +9,7 @@ from app.core.errors import ErrorResponse
 from app.modules.accounts.models import Profile
 from app.modules.training_logs import schemas as dto
 from app.modules.training_logs import service
-from app.modules.training_logs.models import DeletedSubmission, TrainingLog
+from app.modules.training_logs.models import TrainingLog
 
 router = APIRouter(
     prefix="/training-logs",
@@ -119,19 +119,7 @@ def edit_log(
 ) -> dto.PersonalLog:
     """Edit your session. Pass null to clear notes, planned session or team association."""
     log = service.own_log(session, athlete, log_id)
-    team_id = data.team_id if "team_id" in data.model_fields_set else log.team_id
-    plan_id = (
-        data.planned_session_id
-        if "planned_session_id" in data.model_fields_set
-        else log.planned_session_id
-    )
-    service.check_team(session, team_id)
-    if (plan_id, team_id) != (log.planned_session_id, log.team_id):
-        service.check_plan(session, athlete, plan_id, team_id)
-    for key, value in data.model_dump(exclude_unset=True).items():
-        setattr(log, key, value)
-    session.flush()
-    session.refresh(log)
+    service.edit(session, athlete, log, data)
     return dto.PersonalLog.model_validate(log)
 
 
@@ -139,6 +127,5 @@ def edit_log(
 def delete_log(log_id: UUID, session: RequestSession, athlete: Athlete) -> Response:
     """Permanently delete the session and retire its offline submission key."""
     log = service.own_log(session, athlete, log_id)
-    session.add(DeletedSubmission(athlete_id=athlete.id, idempotency_id=log.idempotency_id))
-    session.delete(log)
+    service.remove(session, athlete, log)
     return Response(status_code=204)
