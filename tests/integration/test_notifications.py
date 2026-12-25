@@ -149,7 +149,25 @@ async def test_jobs(
     assert (await client.get(inbox, headers=rival)).json()["total"] == 0
     result = (await client.get(inbox, headers=coach)).json()
     assert sorted(r["kind"] for r in result["items"]) == ["red_flag", "weekly_summary"]
-    assert next(r for r in result["items"] if r["kind"] == "weekly_summary")["session_count"] > 0
+    weekly_count = next(r for r in result["items"] if r["kind"] == "weekly_summary")[
+        "session_count"
+    ]
+    assert weekly_count > 0
+    with migrator.begin() as c:
+        assert c.scalar(text("SELECT count(*) FROM loadlens.weekly_reports")) == 4
+        assert (
+            c.scalar(
+                text("SELECT sessions FROM loadlens.weekly_reports WHERE team_id=:id"), {"id": tid}
+            )
+            == weekly_count
+        )
+        assert (
+            c.scalar(
+                text("SELECT total_load FROM loadlens.weekly_reports WHERE actor_id=:id"),
+                {"id": uid},
+            )
+            > 0
+        )
     with migrator.begin() as c:
         for name in ("analytics", "readiness"):
             assert c.scalar(

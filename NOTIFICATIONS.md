@@ -36,6 +36,8 @@ The provider signs short-lived OAuth assertions and calls [FCM HTTP v1](https://
 | red_flag | Owning coach for each new unacknowledged RED flag from the scoped squad engine. No private athlete snapshot is used. Production follows the existing reviewed-rule gate |
 | weekly_summary | Coach per active owned team from Monday 08 local time, with a count of visible training logs for the preceding Monday through Sunday. local_day is the week's start |
 
+The same scheduler generates [weekly training summaries](REPORTS.md) for athletes and owned squads independently of notification opt-in.
+
 Nightly analytics refreshes the lookback window from 01 local time. Readiness recalculates yesterday and today, retaining the existing active-pain snapshot restriction. Daily and weekly jobs catch up within their current period. Local calendar keys tolerate skipped and repeated hours. Time-based checks resume on the next tick after downtime. Expired reminder windows are skipped.
 
 Each recipient transaction claims a profile lock with SKIP LOCKED. A unique job receipt per person, task and period commits with its effects. Failures roll back that person's work and cause a nonzero exit after other profiles are processed. Receipts expire after ten days. Source triggers and scheduled inserts share a unique recipient and event key. Assignment edits coalesce per transaction. Each notification queues at most one delivery per opted-in device. The inbox remains available during provider failures.

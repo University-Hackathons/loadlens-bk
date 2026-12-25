@@ -22,6 +22,9 @@ from app.modules.coach_risk.service import roster
 from app.modules.notifications.delivery import deliver
 from app.modules.notifications.models import JobRun, Notification, Preferences
 from app.modules.readiness.service import Readiness, policy
+from app.modules.reports.models import WeeklySummary
+from app.modules.reports.service import assignments
+from app.modules.reports.summary import Window
 from app.modules.teams.models import Team
 
 
@@ -29,13 +32,15 @@ def due(now: datetime, zone: str, role: str, hour: int) -> dict[str, str]:
     local = now.astimezone(ZoneInfo(zone))
     day = local.date()
     tick = str(int(now.timestamp()) // 900)
+    monday = day - day.weekday() * DAY
     if role == "coach":
-        monday = day - day.weekday() * DAY
         jobs = {"flags": tick}
         if day > monday or local.hour >= 8:
             jobs["weekly"] = str(monday)
         return jobs
     jobs = {"training": tick}
+    if day > monday or local.hour >= 8:
+        jobs["weekly"] = str(monday)
     if local.hour >= 1:
         jobs["nightly"] = str(day)
     if local.hour >= hour:
@@ -71,34 +76,73 @@ def training(session: Session, uid: UUID, now: datetime) -> None:
         emit(session, uid, "training_reminder", str(plan.id), team_id=plan.team_id, plan_id=plan.id)
 
 
-def coach_jobs(
-    session: Session, db: Database, actor: Profile, engine: Readiness, job: str, slot: str
-) -> None:
+def weekly(session: Session, db: Database, actor: Profile, slot: str) -> None:
+    end = date.fromisoformat(slot)
+    period = Window(start=end - 7 * DAY, until=end, period="week")
+    with db.session(actor.id) as scoped:
+        scopes: list[UUID | None] = [None]
+        if actor.role == "coach":
+            scopes = list(
+                scoped.scalars(
+                    select(Team.id).where(Team.owner_id == actor.id, Team.archived_at.is_(None))
+                )
+            )
+        for team_id in scopes:
+            # Persist only training aggregates. Shared wellness, injury and readiness
+            # data must always be recomputed under current grants when a report is read.
+            source = (
+                """SELECT l.session_load,timezone(m.timezone,l.session_at)::date AS day
+                FROM loadlens.coach_training_logs l JOIN loadlens.analytics_members m
+                ON m.team_id=l.team_id AND m.athlete_id=l.athlete_id WHERE l.team_id=:team"""
+                if team_id
+                else """SELECT session_load,timezone(:zone,session_at)::date AS day
+                FROM loadlens.training_logs WHERE athlete_id=:uid"""
+            )
+            stats = scoped.execute(
+                text(f"""SELECT count(*) AS sessions,sum(session_load) AS load
+                FROM ({source}) visible WHERE day>=:start AND day<:end"""),
+                {
+                    "uid": actor.id,
+                    "team": team_id,
+                    "zone": actor.timezone,
+                    "start": period.start,
+                    "end": period.until,
+                },
+            ).one()
+            due_sessions = assignments(scoped, actor, team_id, period)
+            session.execute(
+                insert(WeeklySummary)
+                .values(
+                    actor_id=actor.id,
+                    scope_id=team_id or actor.id,
+                    team_id=team_id,
+                    week_start=period.start,
+                    sessions=stats.sessions,
+                    total_load=stats.load,
+                    assigned=len(due_sessions),
+                    logged=sum(done for _, _, done in due_sessions),
+                )
+                .on_conflict_do_nothing()
+            )
+            if team_id:
+                emit(
+                    session,
+                    actor.id,
+                    "weekly_summary",
+                    f"{team_id}:{slot}",
+                    team_id=team_id,
+                    local_day=period.start,
+                    session_count=stats.sessions,
+                )
+
+
+def coach_jobs(session: Session, db: Database, actor: Profile, engine: Readiness) -> None:
     # All coach evidence is queried as the restricted recipient, including grant checks.
     with db.session(actor.id) as scoped:
         teams = scoped.scalars(
             select(Team).where(Team.owner_id == actor.id, Team.archived_at.is_(None))
         )
         for team in teams:
-            if job == "weekly":
-                end = date.fromisoformat(slot)
-                start = end - 7 * DAY
-                count = scoped.scalar(
-                    text("""SELECT count(*) FROM loadlens.coach_training_logs
-                    WHERE team_id=:team AND timezone(:zone,session_at)::date>=:start
-                    AND timezone(:zone,session_at)::date<:end"""),
-                    {"team": team.id, "zone": actor.timezone, "start": start, "end": end},
-                )
-                emit(
-                    session,
-                    actor.id,
-                    "weekly_summary",
-                    f"{team.id}:{slot}",
-                    team_id=team.id,
-                    local_day=start,
-                    session_count=count,
-                )
-                continue
             _, rows = roster(scoped, team, engine, None)
             for row in rows:
                 person = row.athlete
@@ -137,7 +181,7 @@ def process(
     for job, slot in due(
         now, actor.timezone, actor.role, prefs.wellness_hour if prefs else 8
     ).items():
-        if job != "nightly" and prefs and not prefs.enabled:
+        if job not in ("nightly", "weekly") and prefs and not prefs.enabled:
             continue
         claimed = session.scalar(
             insert(JobRun)
@@ -152,6 +196,8 @@ def process(
             snapshots(session, scope, scope.today - LOOKBACK * DAY, scope.today + DAY, refresh=True)
             session.flush()
             engine.assess(session, scope, scope.today - DAY, scope.today + DAY, force=True)
+        elif job == "weekly":
+            weekly(session, db, actor, slot)
         elif job == "wellness":
             day = date.fromisoformat(slot)
             if not session.scalar(
@@ -163,7 +209,7 @@ def process(
         elif job == "training":
             training(session, actor.id, now)
         else:
-            coach_jobs(session, db, actor, engine, job, slot)
+            coach_jobs(session, db, actor, engine)
 
 
 def schedule(operator: Engine, db: Database, engine: Readiness, now: datetime) -> None:
