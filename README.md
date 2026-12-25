@@ -251,3 +251,7 @@ See [backend localization](LOCALIZATION.md) for saved language preferences, noti
 ## Reporting
 
 See [athlete and squad reports](REPORTS.md) for API filters, compliance denominators, pilot measures, audited exports and weekly generation.
+
+## Administration
+
+See [platform administration](ADMIN.md) for restricted provisioning, review queues, limits, audit records and the privacy boundary.

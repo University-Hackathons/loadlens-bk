@@ -2,6 +2,7 @@ from fastapi import APIRouter
 
 from app.api.v1 import (
     accounts,
+    admin,
     analytics,
     coach_risk,
     dashboard,
@@ -34,3 +35,4 @@ router.include_router(injuries.router)
 router.include_router(notifications.router)
 router.include_router(sync.router)
 router.include_router(reports.router)
+router.include_router(admin.router)

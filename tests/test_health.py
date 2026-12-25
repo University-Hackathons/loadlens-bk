@@ -39,6 +39,12 @@ async def test_docs(client: AsyncClient) -> None:
     assert (await client.get("/docs")).status_code == 200
     schema = (await client.get("/openapi.json")).json()
     assert {path for path in schema["paths"] if not path.startswith("/api/v1/teams")} == {
+        "/api/v1/admin/stats",
+        "/api/v1/admin/users",
+        "/api/v1/admin/teams",
+        "/api/v1/admin/institutions",
+        "/api/v1/admin/audit",
+        "/api/v1/admin/actions",
         "/api/v1/health",
         "/api/v1/heat/forecast",
         "/api/v1/heat/assessment",
@@ -96,6 +102,12 @@ async def test_docs(client: AsyncClient) -> None:
         for operation in schema["paths"][p].values():
             assert operation["security"] == [{"HTTPBearer": []}]
     for path in (
+        "admin/stats",
+        "admin/users",
+        "admin/teams",
+        "admin/institutions",
+        "admin/audit",
+        "admin/actions",
         "auth/bootstrap",
         "dashboard/athlete",
         "reports/me",

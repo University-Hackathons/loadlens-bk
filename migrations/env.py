@@ -5,6 +5,7 @@ from sqlalchemy import create_engine, pool, text
 from app.core.config import MigrationSettings
 from app.db.base import SCHEMA, Base
 from app.modules.accounts import models  # noqa: F401
+from app.modules.admin import models as admin_models  # noqa: F401
 from app.modules.analytics import models as analytics_models  # noqa: F401
 from app.modules.coach_risk import models as coach_models  # noqa: F401
 from app.modules.heat import models as heat_models  # noqa: F401

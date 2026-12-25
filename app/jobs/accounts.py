@@ -34,6 +34,11 @@ def review(conn: Connection, action: str, subject: UUID, evidence: str | None = 
     )
     if result.rowcount != 1:
         raise ValueError("No eligible account")
+    conn.execute(
+        text("""INSERT INTO loadlens.admin_events(id,action,target_id)
+        VALUES(gen_random_uuid(),:action,:id)"""),
+        {"action": "operator_" + action, "id": subject},
+    )
 
 
 if __name__ == "__main__":
