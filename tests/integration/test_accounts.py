@@ -8,7 +8,7 @@ import pytest
 from fastapi import Depends, FastAPI
 from httpx import AsyncClient
 from sqlalchemy import Engine, text
-from sqlalchemy.exc import ProgrammingError
+from sqlalchemy.exc import IntegrityError, ProgrammingError
 
 from app.api.dependencies.authentication import Identity
 from app.api.dependencies.authorization import RequestSession, require_roles
@@ -45,7 +45,10 @@ def identity(
         yield Identity(user, sid)
     finally:
         with migrator.begin() as conn:
+            # Isolated test database teardown only, under the transaction's exclusive lock.
+            conn.execute(text("ALTER TABLE loadlens.profiles DISABLE TRIGGER protect_admin"))
             conn.execute(text("DELETE FROM auth.users WHERE id=:id"), {"id": user})
+            conn.execute(text("ALTER TABLE loadlens.profiles ENABLE TRIGGER protect_admin"))
 
 
 async def test_account(
@@ -83,10 +86,10 @@ async def test_account(
     with migrator.begin() as conn:
         review(conn, "admin", identity.subject)
     assert (await client.get("/admin-test")).status_code == 200
-    with migrator.begin() as conn:
+    with pytest.raises(IntegrityError), migrator.begin() as conn:
         review(conn, "disable", identity.subject)
-    assert (await client.get(me)).status_code == 403
-    assert (await client.post(bootstrap, json=registration)).status_code == 403
+    assert (await client.delete(users, headers={"X-Confirm-Deletion": "DELETE"})).status_code == 409
+    assert (await client.get("/admin-test")).status_code == 200
 
 
 @pytest.mark.parametrize("action", ["guardian", "coach"])

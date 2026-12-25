@@ -25,6 +25,7 @@ _RUNTIME_CHECK = text("""
            ))
        )
        AND to_regclass('loadlens.profiles') IS NOT NULL
+       AND to_regclass('loadlens.admin_users') IS NOT NULL
        AND to_regclass('loadlens.analytics_snapshots') IS NOT NULL
        AND to_regclass('loadlens.readiness_snapshots') IS NOT NULL
        AND to_regclass('loadlens.coach_risk_actions') IS NOT NULL

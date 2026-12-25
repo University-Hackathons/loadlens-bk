@@ -4,6 +4,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
+from sqlalchemy.exc import IntegrityError
 from starlette.exceptions import HTTPException
 
 # Public wire values must remain stable across Python releases and translations.
@@ -36,6 +37,13 @@ def error_response(
 
 
 def install_handlers(app: FastAPI) -> None:
+    @app.exception_handler(IntegrityError)
+    async def policy_conflict(request: Request, exc: IntegrityError) -> JSONResponse:
+        constraint = getattr(getattr(exc.orig, "diag", None), "constraint_name", None)
+        if constraint in {"last_admin", "account_capacity", "coach_capacity"}:
+            return error_response(request, 409)
+        raise exc
+
     @app.exception_handler(HTTPException)
     async def http_error(request: Request, exc: HTTPException) -> JSONResponse:
         return error_response(request, exc.status_code, exc.headers)
