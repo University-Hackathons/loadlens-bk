@@ -40,6 +40,8 @@ _RUNTIME_CHECK = text("""
        AND to_regclass('loadlens.rest_days') IS NOT NULL
        AND to_regclass('loadlens.analytics_members') IS NOT NULL
        AND to_regclass('loadlens.consents') IS NOT NULL
+       AND to_regclass('loadlens.report_assignments') IS NOT NULL
+       AND to_regclass('loadlens.report_exports') IS NOT NULL
        AND to_regclass('loadlens.sync_receipts') IS NOT NULL
        AND to_regclass('loadlens.training_logs') IS NOT NULL
        AND to_regclass('loadlens.planned_sessions') IS NOT NULL

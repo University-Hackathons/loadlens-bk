@@ -247,3 +247,7 @@ See [batch synchronization](SYNC.md) for versioned training and wellness submiss
 ## Localization
 
 See [backend localization](LOCALIZATION.md) for saved language preferences, notification templates, structured explanations, stable errors and the safety translation review checklist.
+
+## Reporting
+
+See [athlete and squad reports](REPORTS.md) for API filters, compliance denominators, pilot measures, audited exports and weekly generation.
