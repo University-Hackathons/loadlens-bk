@@ -38,7 +38,7 @@ class Hour(BaseModel):
 
 class Forecast(Plan):
     timezone: str
-    provider: Literal["Open-Meteo"] = "Open-Meteo"
+    provider: Literal["Open-Meteo", "Synthetic demo"] = "Open-Meteo"
     fetched_at: AwareDatetime | None
     expires_at: AwareDatetime | None
     age_seconds: int | None
