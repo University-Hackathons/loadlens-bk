@@ -1,0 +1,23 @@
+........................................................................ [ 37%]
+...F.................................................................... [ 74%]
+..................................................                       [100%]
+=================================== FAILURES ===================================
+_________________________________ test_sharing _________________________________
+tests/integration/test_wellness_history.py:133: in test_sharing
+    assert len(shared) == 1 and shared[0]["normalized"]["stress"] == 25
+E   assert (0 == 1)
+E    +  where 0 = len([])
+============================= slowest 10 durations =============================
+16.94s call     tests/integration/test_demo.py::test_demo
+7.48s call     tests/integration/test_reporting.py::test_assignment_reports_and_privacy
+5.40s call     tests/test_health.py::test_docs
+4.85s call     tests/integration/test_sync.py::test_offline_ratings_preserve_privacy
+4.79s call     tests/integration/test_sync.py::test_competing_and_deleted_training
+4.54s call     tests/integration/test_sync.py::test_wellness_compare_and_swap
+4.41s call     tests/integration/test_sync.py::test_partial_replay_and_analytics
+4.20s call     tests/integration/test_reporting.py::test_empty_and_export_access
+4.16s call     tests/integration/test_sync.py::test_scope_and_bounds
+3.30s call     tests/integration/test_training_history.py::test_permissions
+=========================== short test summary info ============================
+FAILED tests/integration/test_wellness_history.py::test_sharing - assert (0 =...
+1 failed, 193 passed in 172.34s (0:02:52)

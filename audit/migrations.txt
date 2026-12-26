@@ -1,0 +1,18 @@
+PostgreSQL 16.2 on x86_64-pc-linux-gnu, compiled by gcc (GCC) 10.2.1 20210130 (Red Hat 10.2.1-11), 64-bit
+Migrating to head
+0017_admin (head)
+Migrating to base
+Migrating to head
+0017_admin (head)
+No new upgrade operations detected.
+ tables | forced_rls
+--------+------------
+     38 |         38
+(1 row)
+
+      rolname      | rolsuper | rolbypassrls | rolcreaterole
+-------------------+----------+--------------+---------------
+ loadlens_runtime  | f        | f            | f
+ loadlens_migrator | f        | f            | f
+(2 rows)
+

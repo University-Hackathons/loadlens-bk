@@ -14,6 +14,7 @@ from app.api.dependencies.authentication import SupabaseVerifier
 from app.api.v1.router import router
 from app.core.config import Settings
 from app.core.errors import ErrorResponse, error_response, install_handlers
+from app.core.limits import AccountBudget, BodyLimit
 from app.core.logging import configure_logging
 from app.db.session import Database
 from app.integrations.open_meteo import OpenMeteo
@@ -59,6 +60,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.settings = settings
         client = httpx.Client(timeout=settings.weather_timeout_seconds, trust_env=False)
         app.state.weather = OpenMeteo(client, settings.weather_cache_seconds)
+        app.state.account_budget = AccountBudget(settings.requests_per_minute)
         app.state.verifier = SupabaseVerifier(settings)
         logger.info("application_started")
         try:
@@ -75,16 +77,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         docs_url="/docs",
         openapi_url="/openapi.json",
         redoc_url=None,
-        responses={500: {"model": ErrorResponse, "description": "Internal server error"}},
+        responses={
+            413: {"model": ErrorResponse, "description": "Request too large"},
+            429: {"model": ErrorResponse, "description": "Account request limit reached"},
+            500: {"model": ErrorResponse, "description": "Internal server error"},
+        },
     )
     install_handlers(app)
+    app.add_middleware(BodyLimit, maximum=settings.max_request_bytes)
     app.middleware("http")(log_request)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
         allow_methods=["GET", "POST", "PATCH", "DELETE"],
         allow_headers=["Authorization", "Content-Type", "X-Confirm-Deletion"],
-        expose_headers=["X-Request-ID"],
+        expose_headers=["X-Request-ID", "X-Total-Count", "Retry-After"],
     )
     app.include_router(router)
     return app

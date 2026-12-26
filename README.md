@@ -259,3 +259,11 @@ See [platform administration](ADMIN.md) for restricted provisioning, review queu
 ## Synthetic training demo
 
 See [local demo setup and verification](DEMO.md) for the deterministic 22-account generator, sample preview and offline requests, and guarded reset.
+
+## Request limits and audit
+
+The [backend audit](audit/README.md) includes test results, coverage, migration checks and remaining risks.
+
+- MAX_REQUEST_BYTES defaults to 2097152 (2 MiB). Oversized declared bodies or streamed JSON reads return HTTP 413 with code `request_entity_too_large`. Keep sync requests within both the byte limit and the 50-record limit.
+- REQUESTS_PER_MINUTE defaults to 240 per verified subject per API worker. A fixed 60-second window starts with the first verified request. Token refresh uses the same budget. On HTTP 429 (`too_many_requests`), honor Retry-After in seconds before retrying. Each worker keeps at most 100,000 current windows and rejects new subjects while full. Restarting a worker clears its counters.
+- Set a shared ingress limit across replicas, including unauthenticated requests and JWKS traffic. Bound request headers, body size and read time at the proxy. Do not log bearer tokens, raw URLs or request bodies. CORS exposes X-Request-ID, Retry-After and X-Total-Count to listed origins.
