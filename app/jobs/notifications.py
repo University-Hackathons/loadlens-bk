@@ -77,63 +77,68 @@ def training(session: Session, uid: UUID, now: datetime) -> None:
 
 
 def weekly(session: Session, db: Database, actor: Profile, slot: str) -> None:
+    with db.session(actor.id) as scoped:
+        generate_week(session, scoped, actor, slot)
+
+
+def generate_week(session: Session, scoped: Session, actor: Profile, slot: str) -> None:
+    """Generate one prior week from an actor-scoped transaction."""
     end = date.fromisoformat(slot)
     period = Window(start=end - 7 * DAY, until=end, period="week")
-    with db.session(actor.id) as scoped:
-        scopes: list[UUID | None] = [None]
-        if actor.role == "coach":
-            scopes = list(
-                scoped.scalars(
-                    select(Team.id).where(Team.owner_id == actor.id, Team.archived_at.is_(None))
-                )
+    scopes: list[UUID | None] = [None]
+    if actor.role == "coach":
+        scopes = list(
+            scoped.scalars(
+                select(Team.id).where(Team.owner_id == actor.id, Team.archived_at.is_(None))
             )
-        for team_id in scopes:
-            # Persist only training aggregates. Shared wellness, injury and readiness
-            # data must always be recomputed under current grants when a report is read.
-            source = (
-                """SELECT l.session_load,timezone(m.timezone,l.session_at)::date AS day
-                FROM loadlens.coach_training_logs l JOIN loadlens.analytics_members m
-                ON m.team_id=l.team_id AND m.athlete_id=l.athlete_id WHERE l.team_id=:team"""
-                if team_id
-                else """SELECT session_load,timezone(:zone,session_at)::date AS day
-                FROM loadlens.training_logs WHERE athlete_id=:uid"""
+        )
+    for team_id in scopes:
+        # Persist only training aggregates. Shared wellness, injury and readiness
+        # data must always be recomputed under current grants when a report is read.
+        source = (
+            """SELECT l.session_load,timezone(m.timezone,l.session_at)::date AS day
+            FROM loadlens.coach_training_logs l JOIN loadlens.analytics_members m
+            ON m.team_id=l.team_id AND m.athlete_id=l.athlete_id WHERE l.team_id=:team"""
+            if team_id
+            else """SELECT session_load,timezone(:zone,session_at)::date AS day
+            FROM loadlens.training_logs WHERE athlete_id=:uid"""
+        )
+        stats = scoped.execute(
+            text(f"""SELECT count(*) AS sessions,sum(session_load) AS load
+            FROM ({source}) visible WHERE day>=:start AND day<:end"""),
+            {
+                "uid": actor.id,
+                "team": team_id,
+                "zone": actor.timezone,
+                "start": period.start,
+                "end": period.until,
+            },
+        ).one()
+        due_sessions = assignments(scoped, actor, team_id, period)
+        session.execute(
+            insert(WeeklySummary)
+            .values(
+                actor_id=actor.id,
+                scope_id=team_id or actor.id,
+                team_id=team_id,
+                week_start=period.start,
+                sessions=stats.sessions,
+                total_load=stats.load,
+                assigned=len(due_sessions),
+                logged=sum(done for _, _, done in due_sessions),
             )
-            stats = scoped.execute(
-                text(f"""SELECT count(*) AS sessions,sum(session_load) AS load
-                FROM ({source}) visible WHERE day>=:start AND day<:end"""),
-                {
-                    "uid": actor.id,
-                    "team": team_id,
-                    "zone": actor.timezone,
-                    "start": period.start,
-                    "end": period.until,
-                },
-            ).one()
-            due_sessions = assignments(scoped, actor, team_id, period)
-            session.execute(
-                insert(WeeklySummary)
-                .values(
-                    actor_id=actor.id,
-                    scope_id=team_id or actor.id,
-                    team_id=team_id,
-                    week_start=period.start,
-                    sessions=stats.sessions,
-                    total_load=stats.load,
-                    assigned=len(due_sessions),
-                    logged=sum(done for _, _, done in due_sessions),
-                )
-                .on_conflict_do_nothing()
+            .on_conflict_do_nothing()
+        )
+        if team_id:
+            emit(
+                session,
+                actor.id,
+                "weekly_summary",
+                f"{team_id}:{slot}",
+                team_id=team_id,
+                local_day=period.start,
+                session_count=stats.sessions,
             )
-            if team_id:
-                emit(
-                    session,
-                    actor.id,
-                    "weekly_summary",
-                    f"{team_id}:{slot}",
-                    team_id=team_id,
-                    local_day=period.start,
-                    session_count=stats.sessions,
-                )
 
 
 def coach_jobs(session: Session, db: Database, actor: Profile, engine: Readiness) -> None:

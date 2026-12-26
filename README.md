@@ -255,3 +255,7 @@ See [athlete and squad reports](REPORTS.md) for API filters, compliance denomina
 ## Administration
 
 See [platform administration](ADMIN.md) for restricted provisioning, review queues, limits, audit records and the privacy boundary.
+
+## Synthetic training demo
+
+See [local demo setup and verification](DEMO.md) for the deterministic 22-account generator, sample preview and offline requests, and guarded reset.
