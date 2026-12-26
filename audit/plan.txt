@@ -1,0 +1,34 @@
+SET
+ANALYZE
+ count
+-------
+   860
+(1 row)
+
+RESET
+SET
+BEGIN
+SET
+                                                                         QUERY PLAN
+------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=8.70..32.04 rows=10 width=28) (actual time=0.120..0.127 rows=10 loops=1)
+   Buffers: shared hit=5
+   InitPlan 1 (returns $0)
+     ->  Index Scan using profiles_pkey on profiles  (cost=0.40..8.42 rows=1 width=0) (actual time=0.059..0.060 rows=1 loops=1)
+           Index Cond: (id = loadlens.actor_id())
+           Filter: ((deletion_requested_at IS NULL) AND ((role)::text = 'athlete'::text) AND ((status)::text = 'active'::text))
+           Buffers: shared hit=2
+   ->  Result  (cost=0.28..51.62 rows=22 width=28) (actual time=0.118..0.124 rows=10 loops=1)
+         One-Time Filter: (loadlens.actor_id() = '50a1e551-785a-4e37-8888-000000000003'::uuid)
+         Buffers: shared hit=5
+         ->  Index Scan Backward using ix_training_history on training_logs  (cost=0.28..51.62 rows=22 width=28) (actual time=0.070..0.074 rows=10 loops=1)
+               Index Cond: (athlete_id = '50a1e551-785a-4e37-8888-000000000003'::uuid)
+               Filter: $0
+               Buffers: shared hit=5
+ Planning:
+   Buffers: shared hit=97
+ Planning Time: 0.573 ms
+ Execution Time: 0.160 ms
+(18 rows)
+
+ROLLBACK

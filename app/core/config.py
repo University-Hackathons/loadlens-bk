@@ -41,6 +41,8 @@ class Environment(BaseSettings):
 
 
 class Settings(Environment):
+    max_request_bytes: int = Field(default=2097152, ge=1024, le=16777216)
+    requests_per_minute: int = Field(default=240, ge=1, le=100000)
     injury_retention_days: int = Field(default=90, ge=1, le=365)
     heat_policies: Policies = {}
     weather_cache_seconds: int = Field(default=900, ge=60, le=3600)

@@ -64,7 +64,9 @@ def verified_identity(
     if not credentials or len(credentials.credentials) > 16384:
         raise HTTPException(401, headers={"WWW-Authenticate": "Bearer"})
     verifier: SupabaseVerifier = request.app.state.verifier
-    return verifier.verify(credentials.credentials)
+    actor = verifier.verify(credentials.credentials)
+    request.app.state.account_budget.check(actor.subject)
+    return actor
 
 
 Actor = Annotated[Identity, Depends(verified_identity)]

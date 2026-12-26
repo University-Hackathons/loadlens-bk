@@ -1,0 +1,15 @@
+........................................................................ [ 37%]
+........................................................................ [ 74%]
+..................................................                       [100%]
+============================= slowest 10 durations =============================
+49.13s call     tests/integration/test_demo.py::test_demo
+10.23s call     tests/integration/test_injuries.py::test_readiness_scope_and_closure
+7.98s call     tests/integration/test_localization.py::test_inbox_renders_current_preference
+7.38s call     tests/integration/test_notifications.py::test_inbox_permission_and_devices
+6.85s call     tests/integration/test_coach_risk.py::test_priority_and_review
+6.65s call     tests/integration/test_injuries.py::test_private_and_scoped_access
+6.30s call     tests/integration/test_notifications.py::test_jobs
+6.21s call     tests/integration/test_dashboard.py::test_bounded_queries
+6.18s call     tests/integration/test_sync.py::test_offline_ratings_preserve_privacy
+5.73s call     tests/integration/test_reporting.py::test_assignment_reports_and_privacy
+194 passed in 307.63s (0:05:07)
