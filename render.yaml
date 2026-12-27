@@ -1,0 +1,15 @@
+# Paid web service. Create the runtime environment group before applying.
+services:
+  - type: web
+    name: loadlens-api
+    runtime: docker
+    region: singapore
+    plan: 0.5c-512mb
+    autoDeployTrigger: "off"
+    healthCheckPath: /api/v1/ready
+    envVars:
+      - fromGroup: loadlens-production-runtime
+      - key: APP_ENV
+        value: production
+      - key: DB_POOL_SIZE
+        value: "3"

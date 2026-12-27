@@ -44,6 +44,9 @@ def run_migrations() -> None:
     with engine.begin() as connection:
         if connection.scalar(text("SELECT current_user")) != "loadlens_migrator":
             raise RuntimeError("Unexpected migration role")
+        connection.exec_driver_sql("SET LOCAL lock_timeout = '5s'")
+        if not connection.scalar(text("SELECT pg_try_advisory_xact_lock(121296, 1)")):
+            raise RuntimeError("Another LoadLens migration is running")
         context.configure(
             connection=connection,
             target_metadata=Base.metadata,

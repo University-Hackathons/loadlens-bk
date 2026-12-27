@@ -1,0 +1,47 @@
+# Separate paid Blueprint. Review cost and service permissions before applying.
+services:
+  - type: cron
+    name: loadlens-schedule
+    runtime: docker
+    region: singapore
+    plan: 0.5c-512mb
+    autoDeployTrigger: "off"
+    schedule: "*/15 * * * *"
+    dockerCommand: python -m app.production schedule
+    envVars:
+      - key: APP_ENV
+        value: production
+      - fromGroup: loadlens-production-operator
+      - fromGroup: loadlens-production-runtime
+      - key: DB_POOL_SIZE
+        value: "1"
+  - type: cron
+    name: loadlens-deliver
+    runtime: docker
+    region: singapore
+    plan: 0.5c-512mb
+    autoDeployTrigger: "off"
+    schedule: "*/2 * * * *"
+    dockerCommand: python -m app.production deliver
+    envVars:
+      - key: APP_ENV
+        value: production
+      - fromGroup: loadlens-production-operator
+      - fromGroup: loadlens-production-runtime
+      - key: DB_POOL_SIZE
+        value: "1"
+      - fromGroup: loadlens-production-push
+      - key: FCM_CREDENTIALS_FILE
+        value: /etc/secrets/loadlens-fcm.json
+  - type: cron
+    name: loadlens-retention
+    runtime: docker
+    region: singapore
+    plan: 0.5c-512mb
+    autoDeployTrigger: "off"
+    schedule: "17 20 * * *"
+    dockerCommand: python -m app.production retention
+    envVars:
+      - key: APP_ENV
+        value: production
+      - fromGroup: loadlens-production-operator

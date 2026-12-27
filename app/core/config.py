@@ -25,6 +25,8 @@ def postgres_url(secret: SecretStr, role: str, *, production: bool) -> URL:
         raise ValueError("Provide a PostgreSQL URL with role, password, host and database")
     if url.username.split(".", 1)[0] != role:
         raise ValueError(f"Expected database role {role}")
+    if url.port == 6543 and (production or url.host not in LOCAL_HOSTS):
+        raise ValueError("Use Supabase direct or session mode on port 5432")
     if set(url.query) - {"sslmode", "sslrootcert"}:
         raise ValueError("Only sslmode and sslrootcert are supported in database URLs")
     if (production or url.host not in LOCAL_HOSTS) and (
@@ -41,6 +43,7 @@ class Environment(BaseSettings):
 
 
 class Settings(Environment):
+    db_pool_size: int = Field(default=5, ge=1, le=20)
     max_request_bytes: int = Field(default=2097152, ge=1024, le=16777216)
     requests_per_minute: int = Field(default=240, ge=1, le=100000)
     injury_retention_days: int = Field(default=90, ge=1, le=365)
@@ -92,10 +95,13 @@ class Settings(Environment):
             self.app_env == "production" and not self.supabase_issuer
         ):
             raise ValueError("Configure Supabase issuer and audience")
-        if self.app_env == "production" and any(
-            not origin.startswith("https://") for origin in self.cors_origins
-        ):
-            raise ValueError("Production frontend origins must use HTTPS")
+        if self.app_env == "production":
+            if self.team_frontend_origin not in self.cors_origins:
+                raise ValueError("Allow the team frontend origin in production CORS")
+            for origin in self.cors_origins:
+                host = urlsplit(origin).hostname
+                if not origin.startswith("https://") or host in LOCAL_HOSTS:
+                    raise ValueError("Production frontend origins must use non-local HTTPS")
         return self
 
     def connection_url(self) -> URL:

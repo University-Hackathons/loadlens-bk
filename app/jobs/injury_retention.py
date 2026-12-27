@@ -14,9 +14,17 @@ def run(engine: Engine) -> None:
         )
 
 
-if __name__ == "__main__":
-    db = create_engine(MigrationSettings().connection_url(), hide_parameters=True)
+def main() -> None:
+    db = create_engine(
+        MigrationSettings().connection_url(),
+        hide_parameters=True,
+        connect_args={"connect_timeout": 10},
+    )
     try:
         run(db)
     finally:
         db.dispose()
+
+
+if __name__ == "__main__":
+    main()

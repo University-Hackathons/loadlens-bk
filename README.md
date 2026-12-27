@@ -1,5 +1,7 @@
 # LoadLens backend
 
+See the [Render and Supabase production runbook](DEPLOYMENT.md) for cost approval, secrets, migrations, cron services, smoke checks and recovery.
+
 A Python 3.12 modular monolith with FastAPI, Pydantic v2, SQLAlchemy 2, psycopg 3 and PostgreSQL. See [team and squad management](TEAMS.md) for the team resources, membership rules and invitation flow. See the [Supabase and frontend contract](AUTH.md) for setup, onboarding, approval and deletion.
 See [training session logging](TRAINING_LOGS.md) for the athlete and coach API, retry semantics and analytics recalculation.
 See [daily wellness](WELLNESS.md) for local dates, scoring, retries and coach sharing.
@@ -41,8 +43,9 @@ Process variables override the local `.env`. Never put secrets in Git, frontend 
 | --- | --- |
 | `APP_ENV` | `development` by default, `test`, or `production`. Explicitly use `production` in deployments. |
 | `DATABASE_URL` | Required by the API. Must use the `loadlens_runtime` login. |
+| `DB_POOL_SIZE` | Connections per API or scheduler process (1–20, default 5). No overflow. Render uses 3 for web and 1 per job. |
 | `MIGRATION_DATABASE_URL` | Required by online Alembic commands. Supply the `loadlens_migrator` login only to isolated migration and offline operator jobs. |
-| `CORS_ORIGINS` | JSON array of exact frontend origins, e.g. `["https://app.example.org"]`. Defaults to `[]`. Production requires HTTPS. Paths, wildcards and trailing slashes are rejected. GET, POST, PATCH and DELETE without cookie credentials. |
+| `CORS_ORIGINS` | JSON array of exact frontend origins, e.g. `["https://app.example.org"]`. Defaults to `[]`. Production requires HTTPS and must include TEAM_FRONTEND_ORIGIN. Paths, wildcards and trailing slashes are rejected. GET, POST, PATCH and DELETE without cookie credentials. |
 | `FREE_TEAM_ATHLETE_LIMIT` | New free teams inherit this positive integer (default 25). Existing limits remain unchanged. |
 | `TEAM_FRONTEND_ORIGIN` | Public frontend origin for invitation links. Defaults to `http://localhost:3000`. Set an explicit HTTPS origin in production. |
 | `SUPABASE_ISSUER`, `SUPABASE_AUDIENCE` | Project Auth URL and audience (default `authenticated`). Required for protected calls. |

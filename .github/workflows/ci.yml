@@ -7,7 +7,7 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     services:
       postgres:
         image: postgres:16-alpine
@@ -32,7 +32,9 @@ jobs:
         with:
           version: "0.10.12"
           enable-cache: true
+      - run: uv lock --check
       - run: uv sync --locked --python 3.12
+      - run: uv pip check
       - run: uv run --locked ruff check .
       - run: uv run --locked ruff format --check .
       - run: uv run --locked mypy
@@ -48,6 +50,25 @@ jobs:
         run: |
           export MIGRATION_DATABASE_URL="$TEST_MIGRATION_DATABASE_URL"
           uv run --locked alembic upgrade head
+          uv run --locked alembic downgrade base
+          uv run --locked alembic upgrade head
+          uv run --locked alembic current --check-heads
           uv run --locked alembic check
       - run: uv run --locked pytest
       - run: uv build
+      - name: Build and probe production container with an unavailable database
+        run: |
+          set -euo pipefail
+          docker build -t loadlens:check .
+          docker run -d --name loadlens-check -p 127.0.0.1:10000:10000 \
+            -e APP_ENV=production -e PORT=10000 \
+            -e 'CORS_ORIGINS=["https://app.example.org"]' \
+            -e TEAM_FRONTEND_ORIGIN=https://app.example.org \
+            -e SUPABASE_ISSUER=https://project.example/auth/v1 \
+            -e 'DATABASE_URL=postgresql://loadlens_runtime:ci-only@127.0.0.1:1/postgres?sslmode=verify-full&sslrootcert=/etc/secrets/ca.crt' \
+            loadlens:check
+          trap 'docker logs loadlens-check; docker rm -f loadlens-check' EXIT
+          base=http://127.0.0.1:10000/api/v1
+          curl -fsS --retry 15 --retry-connrefused --retry-delay 2 "$base/health" | grep -F '"status":"ok"'
+          test "$(curl -sS -o /dev/null -w '%{http_code}' "$base/ready")" = 503
+          test "$(curl -sS -o /dev/null -w '%{http_code}' "$base/auth/me")" = 401
