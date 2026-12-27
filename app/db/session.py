@@ -61,6 +61,9 @@ _RUNTIME_CHECK = text("""
 
 
 def _check_runtime(connection: Connection) -> None:
+    # Supavisor can reject libpq startup options. Scope settings to this transaction.
+    connection.exec_driver_sql("SET LOCAL statement_timeout = '5s'")
+    connection.exec_driver_sql("SET LOCAL TIME ZONE 'UTC'")
     if connection.scalar(_RUNTIME_CHECK) is not True:
         raise SQLAlchemyError("Database runtime security check failed")
 
@@ -72,12 +75,13 @@ class Database:
             # Membership capacity counts must see the commit that released the team lock.
             isolation_level="READ COMMITTED",
             pool_pre_ping=True,
-            pool_size=5,
+            pool_size=settings.db_pool_size,
+            pool_recycle=600,
+            pool_use_lifo=True,
             max_overflow=0,
             pool_timeout=3,
             connect_args={
                 "connect_timeout": 3,
-                "options": "-c statement_timeout=5000 -c timezone=UTC",
             },
             hide_parameters=True,
         )

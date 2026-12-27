@@ -17,9 +17,20 @@ class JsonFormatter(logging.Formatter):
             "application_started",
             "application_stopped",
             "request_completed",
+            "job_started",
+            "job_completed",
+            "process_failed",
         ):
             fields["event"] = record.msg
-            for key in ("request_id", "method", "route", "status", "duration_ms", "error_type"):
+            for key in (
+                "request_id",
+                "method",
+                "route",
+                "status",
+                "duration_ms",
+                "error_type",
+                "job",
+            ):
                 if key in record.__dict__:
                     fields[key] = record.__dict__[key]
         return json.dumps(fields)

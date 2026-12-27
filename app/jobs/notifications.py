@@ -259,12 +259,21 @@ def schedule(operator: Engine, db: Database, engine: Readiness, now: datetime) -
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("job", choices=("schedule", "deliver"))
-    args = parser.parse_args()
+    run_job(parser.parse_args().job)
+
+
+def run_job(job: str) -> None:
     settings = Settings()
     db = Database(settings)
-    operator = create_engine(MigrationSettings().connection_url(), hide_parameters=True)
+    operator = create_engine(
+        MigrationSettings().connection_url(),
+        hide_parameters=True,
+        pool_size=1,
+        max_overflow=0,
+        connect_args={"connect_timeout": 10},
+    )
     try:
-        if args.job == "schedule":
+        if job == "schedule":
             schedule(operator, db, Readiness(policy(settings)), datetime.now(UTC))
         else:
             config = PushSettings()
